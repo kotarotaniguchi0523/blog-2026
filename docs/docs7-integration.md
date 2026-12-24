@@ -283,7 +283,8 @@ Studio と Docs7 プレビューはこの移行の範囲外（`content/` は変�
   20c5476 を含む `@fumapress/astro` がリリースされたら、更新してこの例外を削除する。
 - 2026-12-24 に `@fumapress/astro` 0.3.0、`@fumadocs/astro` 0.5.0、fumadocs-core / Base UI 版 fumadocs-ui 17.0.4 へ
   更新した。peer が一致するようになったため、`peerDependencyRules` の例外を削除した。全ページの本文が更新前と
-  同じことをビルド結果で確認した（`llms.txt` のリンクは `.md` 付きの URL に変わった）。ブラウザでの表示は未確認。
+  同じことをビルド結果で確認した（`llms.txt` のリンクは `.md` 付きの URL に変わった）。ヘッドレス Chromium で
+  トップ・プロフィール・Blog・Scrap の表示が更新前と同じこと、コンソールエラーが出ないこと、検索が動くことも確認した。
 - `metaLoader()` は `content/` の `**/*.{json,yaml}` をすべて読むため、Docs7 の `docs.json` も Fumadocs の
   メタファイルとして渡ってしまう。`press.config.tsx` で `meta.json` だけに絞る。
 - MDX の本文は React の island になり、ブラウザでもハイドレートされる（コンポーネントの props はシリアライズ可能であること）。
