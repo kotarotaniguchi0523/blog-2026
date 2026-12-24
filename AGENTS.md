@@ -206,9 +206,10 @@ Zenn の Scrap のようなスレッド機能を実装しています。公開�
 - `src/scrap/sync.ts` が `listIssues` → `getScrapThread` → `buildScrapSnapshot` の順に処理し、公開されたスレッドだけを MDX に書き出す。出力は `content/scraps/index.mdx` / `content/en/scraps/index.mdx` と各 `content/scraps/<node_id>.mdx` / `content/en/scraps/<node_id>.mdx`。
 - 出力は決定的に生成し、変更のあるファイルだけを書き換える。`contentHash` はスナップショットに含まれるが、保存状態は git の差分で管理する。生成マーカーのある古いページは削除する。失敗時は書き込まず、前回の公開データを保持して次回再試行する。
 - `src/github/reader.ts` の `getScrapThread` が GraphQL で Issue・コメント・リアクションをページ単位にまとめる。コメントごとの REST リアクション取得は通常経路で行わない。
-- リアクションには Webhook イベントがないため（2026-12-24 に再確認）、承認検出は定期同期を必須とする。Issue とコメントの GitHub Actions イベントは編集・削除・開閉の即時反映に使い、承認検出の代替にはしない。
-- `.github/workflows/scrap-sync.yml` は `issues`（edited / deleted / transferred / closed / reopened）、`issue_comment`（created / edited / deleted）、毎日 18:00 JST（09:00 UTC）、手動（`workflow_dispatch`）で実行する。どの起動でも全スレッドを同期し直し、イベントの payload は内容に使わない。連続したイベントは待機中の1件にまとまる。前に付けた 🚀 は、次のイベントか日次同期の早いほうで反映される。
-- PR と、Bot が作成した Issue（Renovate の Dependency Dashboard）のイベントでは同期しない。
+- リアクションには Webhook イベントがないため（2026年11月時点の GitHub の文書で確認）、承認検出は定期同期を必須とする。Issue の GitHub Actions イベントは編集・削除・開閉の即時反映に使い、承認検出の代替にはしない。
+- `.github/workflows/scrap-sync.yml` は `issues`（edited / deleted / transferred / closed / reopened）、毎日 18:00 JST（09:00 UTC）、手動（`workflow_dispatch`）で実行する。どの起動でも全スレッドを同期し直し、イベントの payload は内容に使わない。連続したイベントは待機中の1件にまとまる。前に付けた 🚀 は、次のイベントか日次同期の早いほうで反映される。
+- コメントの `issue_comment` イベントは使わない。コメントできる人なら誰でも、main へ書き込めるジョブを起動できるため、jactionlint の `dangerous-triggers` が禁止している。コメントの変更は次の Issue イベントか日次同期で反映する。
+- Bot が作成した Issue（Renovate の Dependency Dashboard）のイベントでは同期しない。
 - 起動時にリポジトリの所有者を取得し、個人リポジトリで `SCRAP_OWNER_ID` と一致しなければ停止する。
 - 一時的なサーバーエラーは再試行し、レート制限は120秒以内に解除される場合だけ待つ。それ以外は失敗とし、前回の公開データを保持する。
 - 変更があれば push の前に `pnpm content:check` を実行し、失敗したら push しない。`GITHUB_TOKEN` による push は `Content checks` を起動しないため、このジョブの中で検査する。

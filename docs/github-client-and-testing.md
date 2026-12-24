@@ -182,7 +182,8 @@ Scrap の同期は `getScrapThread` を使う。Issue 本文、Issue のリア�
   承認検出の唯一の根拠にしない。
 - コメントの投稿・編集には GitHub Actions の `issue_comment` / `issues` イベントを使えるが、
   リアクション追加・削除には Webhook イベントがない。Webhook を足しても承認検出の定期取得は
-  不要にならない。そのため `scrap-sync.yml` は両方のイベントと日次実行を併用する。
+  不要にならない。`scrap-sync.yml` は `issues` イベントと日次実行を併用する。`issue_comment` は
+  誰でも書き込み権限のあるジョブを起動できるため使わない（jactionlint の `dangerous-triggers`）。
 - コメントの数値 ID は GraphQL の `fullDatabaseId`（BigInt、文字列で返る）から取る。`databaseId` は
   32ビット整数で、このリポジトリの現在のコメント ID（70億台）を表せない。
 - GraphQL の1クエリはコメント100件 × リアクション100件までを含み得る。非常に大きいスレッドでは
@@ -265,7 +266,7 @@ emulate の証明は `vercel-labs/emulate` の `.github/workflows/release.yml`�
 ## 今後決めること
 
 公開判定と入力検証は `src/scrap/publication.ts` / `src/scrap/schema.ts` に実装済み。同期ジョブは
-`src/scrap/sync.ts`、起動は `.github/workflows/scrap-sync.yml`（Issue とコメントのイベント、毎日 18:00 JST、手動）に
+`src/scrap/sync.ts`、起動は `.github/workflows/scrap-sync.yml`（Issue のイベント、毎日 18:00 JST、手動）に
 実装済み。Docs7 へは生成 MDX を main に push して反映する。ラベル付与はまだ追加していない。
 残っている判断は次のとおり。
 

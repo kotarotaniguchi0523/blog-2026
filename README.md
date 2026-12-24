@@ -206,8 +206,8 @@ pnpm test
 `.github/workflows/scrap-sync.yml` が GitHub Issues を読み、公開承認されたスレッドを
 `content/scraps/` と `content/en/scraps/` に書き出します。実行されるのは次のときです。
 
-- Issue の編集・削除・移管・クローズ・再オープン、コメントの投稿・編集・削除
-- 毎日 18:00 JST（🚀 リアクションの付け外しは GitHub がイベントを送らないため、ここで検出します）
+- Issue の編集・削除・移管・クローズ・再オープン
+- 毎日 18:00 JST（🚀 リアクションの付け外しと、コメントの投稿・編集・削除はここで反映します）
 - Actions の **Run workflow**、または次のコマンドによる手動実行
 
 ```sh
@@ -249,5 +249,5 @@ pnpm lint:actions
 
 ## ロードマップ
 
-- **Scrap 機能**: Zenn の「Scrap」のようなスレッド機能(GitHub Issue + コメントを時系列スレッドとして表示)。Issue とコメントのイベント、毎日 18:00 JST、手動実行で同期。詳細は [AGENTS.md](./AGENTS.md) を参照。
+- **Scrap 機能**: Zenn の「Scrap」のようなスレッド機能(GitHub Issue + コメントを時系列スレッドとして表示)。Issue のイベント、毎日 18:00 JST、手動実行で同期。詳細は [AGENTS.md](./AGENTS.md) を参照。
 - **Docs7 デプロイ**: https://merino-dev.docs7.io で本番公開。GitHub App を `blog-2026` に接続し、`main`・`content` からの自動デプロイを設定済み。

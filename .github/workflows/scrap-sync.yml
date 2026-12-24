@@ -5,10 +5,8 @@ on:
   # signal to run now and none of its payload is used as content.
   issues:
     types: [edited, deleted, transferred, closed, reopened]
-  issue_comment:
-    types: [created, edited, deleted]
   schedule:
-    # 毎日 18:00 JST (09:00 UTC)。リアクションにはイベントがないため、承認の検出に必須。
+    # 毎日 18:00 JST (09:00 UTC)。リアクションとコメントの変更はここで検出する。
     - cron: '0 9 * * *'
   workflow_dispatch:
     inputs:
@@ -24,15 +22,15 @@ permissions: {}
 # Events the job skips get their own group; otherwise they would replace a waiting sync.
 concurrency:
   group: >-
-    ${{ (github.event.issue.pull_request || github.event.issue.user.type == 'Bot')
+    ${{ github.event.issue.user.type == 'Bot'
     && format('scrap-sync-skipped-{0}', github.run_id) || 'scrap-sync' }}
   cancel-in-progress: false
 
 jobs:
   sync:
     name: Sync scraps from GitHub Issues
-    # Pull requests and bot-authored issues (the Renovate dashboard) are not Scraps.
-    if: ${{ !(github.event.issue.pull_request || github.event.issue.user.type == 'Bot') }}
+    # Bot-authored issues (the Renovate dashboard) are not Scraps.
+    if: ${{ github.event.issue.user.type != 'Bot' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
