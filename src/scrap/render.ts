@@ -1,3 +1,4 @@
+import { githubMarkdownToMdx } from './markdown.ts';
 import type { ScrapSnapshot } from './publication.ts';
 
 type ScrapLanguage = 'ja' | 'en';
@@ -124,7 +125,7 @@ export function renderScrapPage(
     `- ${labels.createdAt}: ${formatDate(snapshot.createdAt)}`,
     `- ${labels.state}: ${snapshot.state === 'open' ? labels.open : labels.closed}`,
     '',
-    snapshot.body.trim() === '' ? labels.noBody : snapshot.body.trim(),
+    githubMarkdownToMdx(snapshot.body, issueUrl) || labels.noBody,
     '',
     `## ${labels.comments}`,
     '',
@@ -139,7 +140,7 @@ export function renderScrapPage(
     lines.push(
       `### ${formatAuthor(comment.author, labels.unknown)} · ${formatDate(comment.createdAt)}`,
       '',
-      comment.body.trim() === '' ? labels.noBody : comment.body.trim(),
+      githubMarkdownToMdx(comment.body, issueUrl) || labels.noBody,
       '',
     );
   }
@@ -167,9 +168,8 @@ function commentCount(count: number, language: ScrapLanguage): string {
 }
 
 function escapeLinkText(value: string): string {
+  // The title is plain text on GitHub; `{` and `<` would start MDX syntax here.
   return value
-    .replaceAll('\\', '\\\\')
-    .replaceAll('[', '\\[')
-    .replaceAll(']', '\\]')
+    .replaceAll(/[\\[\]{}<`*_]/g, '\\$&')
     .replaceAll(/\s*\n\s*/g, ' ');
 }

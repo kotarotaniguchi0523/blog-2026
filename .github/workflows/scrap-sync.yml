@@ -1,8 +1,14 @@
 name: Scrap sync
 
 on:
+  # Every run syncs all threads from the current GitHub state, so an event is only a
+  # signal to run now and none of its payload is used as content.
+  issues:
+    types: [edited, deleted, transferred, closed, reopened]
+  issue_comment:
+    types: [created, edited, deleted]
   schedule:
-    # 毎日 18:00 JST (09:00 UTC)
+    # 毎日 18:00 JST (09:00 UTC)。リアクションにはイベントがないため、承認の検出に必須。
     - cron: '0 9 * * *'
   workflow_dispatch:
     inputs:
@@ -14,13 +20,19 @@ on:
 # Default-deny. Every actual scope is granted per job below.
 permissions: {}
 
+# A newer run replaces the waiting one, which is safe because each run is a full sync.
+# Events the job skips get their own group; otherwise they would replace a waiting sync.
 concurrency:
-  group: scrap-sync
+  group: >-
+    ${{ (github.event.issue.pull_request || github.event.issue.user.type == 'Bot')
+    && format('scrap-sync-skipped-{0}', github.run_id) || 'scrap-sync' }}
   cancel-in-progress: false
 
 jobs:
   sync:
     name: Sync scraps from GitHub Issues
+    # Pull requests and bot-authored issues (the Renovate dashboard) are not Scraps.
+    if: ${{ !(github.event.issue.pull_request || github.event.issue.user.type == 'Bot') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -77,23 +89,48 @@ jobs:
         timeout-minutes: 5
         run: pnpm docs7:ignore
 
-      - name: Commit and push
+      - name: Detect changes
+        id: changes
         if: ${{ inputs.dry_run != true }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          changes="$(git status --porcelain -- content)"
+          if [[ -z "${changes}" ]]; then
+            echo "No scrap changes."
+            echo "found=false" >> "${GITHUB_OUTPUT}"
+          else
+            echo "found=true" >> "${GITHUB_OUTPUT}"
+          fi
+
+      # The push below deploys the site, and pushes by GITHUB_TOKEN do not start the
+      # Content checks workflow. On failure the last published content stays online.
+      - name: Check the generated content
+        if: ${{ steps.changes.outputs.found == 'true' }}
+        shell: bash
+        timeout-minutes: 10
+        run: pnpm content:check
+
+      - name: Commit and push
+        if: ${{ steps.changes.outputs.found == 'true' }}
         shell: bash
         timeout-minutes: 10
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          changes="$(git status --porcelain -- content)"
-          if [[ -z "${changes}" ]]; then
-            echo "No scrap changes."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A content
           git commit -m "chore(scrap): sync from GitHub Issues"
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git pull --rebase origin main
-          git push origin HEAD:main
+          # Someone else may push to main between the pull and the push.
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push attempt ${attempt} was rejected."
+          done
+          exit 1

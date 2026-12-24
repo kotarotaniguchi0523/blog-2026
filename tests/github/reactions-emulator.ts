@@ -16,7 +16,7 @@ interface ReactionState {
 
 /**
  * Test-owned subset of the GitHub REST contract, NOT emulate's built-in GitHub.
- * emulate 0.12.3 has no Reactions API routes. Its official custom API runs these
+ * emulate 0.15.0 has no Reactions API routes. Its official custom API runs these
  * fixtures; passing here does not establish parity with GitHub's implementation.
  */
 const reactions = defineEmulator({

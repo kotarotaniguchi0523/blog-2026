@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import remarkGfm from 'remark-gfm';
+import remarkMdx from 'remark-mdx';
+import remarkParse from 'remark-parse';
+import { unified } from 'unified';
+
+import { githubMarkdownToMdx } from '../../src/scrap/markdown.ts';
+
+const ISSUE_URL = 'https://github.com/owner/blog/issues/7';
+const convert = (markdown: string) => githubMarkdownToMdx(markdown, ISSUE_URL);
+
+/** Every node type in the page as an MDX compiler reads it; throws on invalid MDX. */
+function mdxNodeTypes(mdx: string): string[] {
+  const collect = (node: { type: string; children?: unknown[] }): string[] => [
+    node.type,
+    ...(node.children ?? []).flatMap((child) => collect(child as { type: string })),
+  ];
+  return collect(unified().use(remarkParse).use(remarkGfm).use(remarkMdx).parse(mdx));
+}
+
+describe('githubMarkdownToMdx', () => {
+  it('never lets issue text become an expression, a tag, or an ESM line', () => {
+    const sources = [
+      'Run {process.env.GITHUB_TOKEN} now',
+      '{process.exit(1)}',
+      'import fs from "node:fs"',
+      'export const leaked = process.env',
+      'Text\n\nexport default () => null',
+      '&#123;process.version}',
+      '# {process.version}',
+      '| a |\n| - |\n| {process.version} |',
+      '<script>alert(1)</script>',
+      '<details>\n<summary>More</summary>\n\nBody {x}\n\n</details>',
+      'a <b onclick={x}>b</b> c',
+      'Note[^1]\n\n[^1]: {process.version}',
+      'x < y && y > {z}',
+    ];
+    for (const source of sources) {
+      const active = mdxNodeTypes(convert(source)).filter((type) => type.startsWith('mdx'));
+      assert.deepEqual(active, [], source);
+    }
+  });
+
+  it('keeps ordinary Markdown and code as written', () => {
+    const markdown = [
+      '## Heading',
+      '',
+      'Some **bold** text with `{code}` and [a link](https://example.com/a_b).',
+      '',
+      '- [x] done',
+      '',
+      '```ts',
+      'const a: Map<string, number> = { b: 1 };',
+      '```',
+    ].join('\n');
+    assert.equal(convert(markdown), markdown);
+  });
+
+  it('converts the HTML that GitHub inserts and drops comments', () => {
+    assert.equal(
+      convert('<img width="640" alt="Screenshot" src="https://github.com/user-attachments/assets/a?x=1&amp;y=2" />'),
+      '![Screenshot](https://github.com/user-attachments/assets/a?x=1\\&y=2)',
+    );
+    assert.equal(convert('<!-- template hint -->\n\nText'), 'Text');
+    assert.equal(convert('<!-- only a comment -->'), '');
+    assert.ok(mdxNodeTypes(convert('one<br>two')).includes('break'));
+  });
+
+  it('resolves relative links like GitHub and drops protocols that could run code', () => {
+    assert.equal(convert('[other](./8)'), '[other](https://github.com/owner/blog/issues/8)');
+    assert.equal(convert('[x](javascript:alert)'), `[x](${ISSUE_URL})`);
+    assert.equal(convert('![alt text](data:text/html,x)'), 'alt text');
+    assert.equal(convert('[x][ref]\n\n[ref]: vbscript:x'), `[x][ref]\n\n[ref]: ${ISSUE_URL}`);
+  });
+
+  it('drops a fence language that the site highlighter does not know', () => {
+    assert.equal(convert('```no-such-language title={x}\na\n```'), '```\na\n```');
+    assert.equal(convert('```TypeScript\na\n```'), '```typescript\na\n```');
+  });
+});

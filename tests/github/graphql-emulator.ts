@@ -12,7 +12,7 @@ const issueReactions = {
 
 const firstComment = {
   id: 'IC_graphql_comment10',
-  databaseId: 10,
+  fullDatabaseId: '7000000010',
   body: 'Approved comment',
   createdAt: '2026-01-02T00:00:00Z',
   author: { login: 'user-10' },
@@ -24,7 +24,7 @@ const firstComment = {
 
 const secondComment = {
   id: 'IC_graphql_comment20',
-  databaseId: 20,
+  fullDatabaseId: '7000000020',
   body: 'Unapproved comment',
   createdAt: '2026-01-03T00:00:00Z',
   author: { login: 'user-20' },
@@ -36,7 +36,7 @@ const secondComment = {
 
 const thirdComment = {
   id: 'IC_graphql_comment30',
-  databaseId: 30,
+  fullDatabaseId: '7000000030',
   body: 'Approved on page two',
   createdAt: '2026-01-04T00:00:00Z',
   author: { login: 'user-30' },
