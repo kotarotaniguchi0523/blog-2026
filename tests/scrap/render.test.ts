@@ -125,7 +125,7 @@ describe('renderScrapPage', () => {
     assert.ok(output.includes('Edited \\{process.version}'));
   });
 
-  it('links to GitHub in place of a body that cannot be converted', () => {
+  it('shows a notice in place of a body that cannot be converted', () => {
     const output = renderScrapPage(
       snapshot({
         body: 'Issue body.',

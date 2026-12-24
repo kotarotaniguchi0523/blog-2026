@@ -40,7 +40,7 @@ const githubMarkdownParser = unified().use(remarkParse).use(remarkGfm);
 export interface MarkdownSource {
   /** Relative links resolve against the issue, as they do on GitHub. */
   issueUrl: string;
-  /** Moves headings below those of the page, so that none can pass for a comment header. */
+  /** Moves headings below the heading of the page section that shows the text. */
   headingOffset: number;
   /** Unique on the generated page, so that footnotes of two bodies stay apart. */
   footnotePrefix: string;
@@ -75,7 +75,7 @@ function convertChildren<T extends Parents>(parent: T, context: ConversionContex
   return { ...parent, children: trimBlankEdges(children) };
 }
 
-/** A break at the edge of a block shows nothing on GitHub but a backslash in Markdown. */
+/** A break with only blank text beside it at the edge of a block would leave a backslash. */
 function trimBlankEdges<T extends RootContent>(nodes: T[]): T[] {
   const isContent = (node: T) =>
     node.type !== 'break' && !(node.type === 'text' && node.value.trim() === '');
