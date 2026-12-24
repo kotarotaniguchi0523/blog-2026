@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { renderMdxLink } from '../content/mdx.ts';
 import { isPublished, pageStatusSchema } from '../content/publication.ts';
 
 /**
@@ -112,16 +113,8 @@ export function renderBlogIndex(posts: readonly BlogPost[], language: BlogLangua
 
   for (const post of sorted) {
     const date = post.date === undefined ? '' : ` — ${post.date}`;
-    lines.push(`- [${escapeLinkText(post.title)}](${labels.basePath}/${post.slug})${date}`);
+    lines.push(`- ${renderMdxLink(post.title, `${labels.basePath}/${post.slug}`)}${date}`);
   }
   lines.push('');
   return lines.join('\n');
-}
-
-function escapeLinkText(value: string): string {
-  return value
-    .replaceAll('\\', '\\\\')
-    .replaceAll('[', '\\[')
-    .replaceAll(']', '\\]')
-    .replaceAll(/\s*\n\s*/g, ' ');
 }

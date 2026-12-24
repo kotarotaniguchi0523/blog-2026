@@ -19,11 +19,11 @@ on:
 permissions: {}
 
 # A newer run replaces the waiting one, which is safe because each run is a full sync.
-# Events the job skips get their own group; otherwise they would replace a waiting sync.
+# Runs that publish nothing get their own group; otherwise they would replace a waiting sync.
 concurrency:
   group: >-
-    ${{ github.event.issue.user.type == 'Bot'
-    && format('scrap-sync-skipped-{0}', github.run_id) || 'scrap-sync' }}
+    ${{ (inputs.dry_run || github.event.issue.user.type == 'Bot')
+    && format('scrap-sync-no-publish-{0}', github.run_id) || 'scrap-sync' }}
   cancel-in-progress: false
 
 jobs:
@@ -32,7 +32,7 @@ jobs:
     # Bot-authored issues (the Renovate dashboard) are not Scraps.
     if: ${{ github.event.issue.user.type != 'Bot' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       # Push the generated MDX back to main.
       contents: write
@@ -87,31 +87,30 @@ jobs:
         timeout-minutes: 5
         run: pnpm docs7:ignore
 
-      - name: Detect changes
-        id: changes
+      - name: Detect content changes
+        id: content
         if: ${{ inputs.dry_run != true }}
         shell: bash
         timeout-minutes: 5
         run: |
           set -euo pipefail
           changes="$(git status --porcelain -- content)"
-          if [[ -z "${changes}" ]]; then
-            echo "No scrap changes."
-            echo "found=false" >> "${GITHUB_OUTPUT}"
+          if [[ -n "${changes}" ]]; then
+            echo "changed=true" >> "${GITHUB_OUTPUT}"
           else
-            echo "found=true" >> "${GITHUB_OUTPUT}"
+            echo "No scrap changes."
           fi
 
       # The push below deploys the site, and pushes by GITHUB_TOKEN do not start the
       # Content checks workflow. On failure the last published content stays online.
-      - name: Check the generated content
-        if: ${{ steps.changes.outputs.found == 'true' }}
+      - name: Check drafts, indexes, tests, types, and build
+        if: ${{ steps.content.outputs.changed == 'true' }}
         shell: bash
         timeout-minutes: 10
         run: pnpm content:check
 
       - name: Commit and push
-        if: ${{ steps.changes.outputs.found == 'true' }}
+        if: ${{ steps.content.outputs.changed == 'true' }}
         shell: bash
         timeout-minutes: 10
         env:
@@ -123,12 +122,5 @@ jobs:
           git add -A content
           git commit -m "chore(scrap): sync from GitHub Issues"
           git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          # Someone else may push to main between the pull and the push.
-          for attempt in 1 2 3; do
-            git pull --rebase origin main
-            if git push origin HEAD:main; then
-              exit 0
-            fi
-            echo "Push attempt ${attempt} was rejected."
-          done
-          exit 1
+          git pull --rebase origin main
+          git push origin HEAD:main

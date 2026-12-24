@@ -176,8 +176,8 @@ export function createGitHubReader(options: GitHubReaderOptions) {
     baseUrl: options.baseUrl,
     userAgent: 'blog-2026-github-reader',
     throttle: {
-      onRateLimit: shouldRetryRateLimit,
-      onSecondaryRateLimit: shouldRetryRateLimit,
+      onRateLimit: shouldRetryAfterRateLimit,
+      onSecondaryRateLimit: shouldRetryAfterRateLimit,
     },
   });
   const repository = { owner, repo, per_page: 100 };
@@ -208,7 +208,7 @@ export function createGitHubReader(options: GitHubReaderOptions) {
 
   return {
     /** The account that owns the repository, for checking the configured approver. */
-    async getOwner() {
+    async getRepositoryOwner() {
       const { data } = await client.request('GET /repos/{owner}/{repo}', { owner, repo });
       return data.owner;
     },
@@ -291,7 +291,7 @@ export function createGitHubReader(options: GitHubReaderOptions) {
         for (const comment of current.comments.nodes) {
           comments.push({
             comment: {
-              id: requireDatabaseId(comment.fullDatabaseId, comment.id),
+              id: parseFullDatabaseId(comment.fullDatabaseId, comment.id),
               node_id: comment.id,
               body: comment.body,
               user: mapAuthor(comment.author),
@@ -328,7 +328,7 @@ export function createGitHubReader(options: GitHubReaderOptions) {
   };
 }
 
-function shouldRetryRateLimit(
+function shouldRetryAfterRateLimit(
   retryAfter: number,
   _options: object,
   _octokit: unknown,
@@ -355,7 +355,7 @@ function mapAuthor(author: { login: string } | null): { login: string } | null {
   return author === null ? null : { login: author.login };
 }
 
-function requireDatabaseId(value: string | null, nodeId: string): number {
+function parseFullDatabaseId(value: string | null, nodeId: string): number {
   if (value === null) {
     throw new TypeError(`GitHub did not return a database ID for comment ${nodeId}.`);
   }

@@ -1,4 +1,5 @@
-import { githubMarkdownToMdx } from './markdown.ts';
+import { renderMdxLink } from '../content/mdx.ts';
+import { githubMarkdownToMdx, type MarkdownSource } from './markdown.ts';
 import type { ScrapSnapshot } from './publication.ts';
 
 type ScrapLanguage = 'ja' | 'en';
@@ -25,6 +26,7 @@ const LABELS = {
     comments: 'コメント',
     noComments: 'コメントはまだありません。',
     noBody: '本文はありません。',
+    unavailable: 'この本文はここでは表示できません。GitHub で見てください。',
     unknown: '不明',
     open: 'オープン',
     closed: 'クローズ',
@@ -42,6 +44,7 @@ const LABELS = {
     comments: 'Comments',
     noComments: 'No comments yet.',
     noBody: 'No body.',
+    unavailable: 'This text cannot be shown here. Please view it on GitHub.',
     unknown: 'unknown',
     open: 'Open',
     closed: 'Closed',
@@ -93,7 +96,7 @@ export function renderScrapIndex(
       snapshot.state === 'open' ? labels.open : labels.closed,
       commentCount(snapshot.comments.length, context.language),
     ].join(' · ');
-    lines.push(`- [${escapeLinkText(snapshot.title)}](${href}) — ${meta}`);
+    lines.push(`- ${renderMdxLink(snapshot.title, href)} — ${meta}`);
   }
   lines.push('');
   return lines.join('\n');
@@ -119,13 +122,13 @@ export function renderScrapPage(
     '',
     GENERATED_MARKER,
     '',
-    `[${labels.viewOnGitHub}](${issueUrl})`,
-    '',
     `- ${labels.author}: ${author}`,
     `- ${labels.createdAt}: ${formatDate(snapshot.createdAt)}`,
     `- ${labels.state}: ${snapshot.state === 'open' ? labels.open : labels.closed}`,
     '',
-    githubMarkdownToMdx(snapshot.body, issueUrl) || labels.noBody,
+    `[${labels.viewOnGitHub}](${issueUrl})`,
+    '',
+    renderBody(snapshot.body, { issueUrl, headingOffset: 1, footnotePrefix: 'issue' }, labels),
     '',
     `## ${labels.comments}`,
     '',
@@ -140,11 +143,25 @@ export function renderScrapPage(
     lines.push(
       `### ${formatAuthor(comment.author, labels.unknown)} · ${formatDate(comment.createdAt)}`,
       '',
-      githubMarkdownToMdx(comment.body, issueUrl) || labels.noBody,
+      renderBody(comment.body, { issueUrl, headingOffset: 3, footnotePrefix: comment.id }, labels),
       '',
     );
   }
   return lines.join('\n');
+}
+
+/** One body that cannot be converted must not stop the sync of every other thread. */
+function renderBody(
+  body: string,
+  source: MarkdownSource,
+  labels: { noBody: string; unavailable: string },
+): string {
+  try {
+    return githubMarkdownToMdx(body, source) || labels.noBody;
+  } catch (error) {
+    console.warn(`Could not convert ${source.footnotePrefix} of ${source.issueUrl}:`, error);
+    return labels.unavailable;
+  }
 }
 
 function yamlString(value: string): string {
@@ -165,11 +182,4 @@ function formatDate(value: string): string {
 function commentCount(count: number, language: ScrapLanguage): string {
   if (language === 'ja') return `${count} 件のコメント`;
   return count === 1 ? '1 comment' : `${count} comments`;
-}
-
-function escapeLinkText(value: string): string {
-  // The title is plain text on GitHub; `{` and `<` would start MDX syntax here.
-  return value
-    .replaceAll(/[\\[\]{}<`*_]/g, '\\$&')
-    .replaceAll(/\s*\n\s*/g, ' ');
 }

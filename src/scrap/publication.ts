@@ -123,11 +123,11 @@ export function buildScrapSnapshot(
  * A user-owned repository has exactly one possible approver: its owner. An
  * organization cannot react, so there the configured administrator is trusted as is.
  */
-export function assertApproverOwnsRepository(
-  owner: RepositoryOwner,
+export function assertOwnerIdMatchesRepository(
+  repositoryOwner: RepositoryOwner,
   policy: PublicationPolicy,
 ): void {
-  if (owner.type === 'User' && owner.id !== policy.ownerId) {
+  if (repositoryOwner.type === 'User' && repositoryOwner.id !== policy.ownerId) {
     throw new Error('SCRAP_OWNER_ID does not match the owner of this repository.');
   }
 }

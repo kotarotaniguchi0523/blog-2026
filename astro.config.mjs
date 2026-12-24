@@ -9,7 +9,15 @@ export default defineConfig({
   site: "https://merino-dev.docs7.io",
   integrations: [
     press({
-      collections: { docs: { dir: "content" } },
+      collections: {
+        docs: {
+          dir: "content",
+          // Scraps come from GitHub, which accepts any fence language and has no
+          // `## Heading [#id]` syntax.
+          rehypeCodeOptions: { fallbackLanguage: "text" },
+          remarkHeadingOptions: { customId: false },
+        },
+      },
       components: "./src/plugins/docs7/mdx.ts",
       lastModified: true,
       includeProcessedMarkdown: true,
