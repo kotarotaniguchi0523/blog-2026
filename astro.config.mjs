@@ -2,7 +2,6 @@
 import { defineConfig } from "astro/config";
 import tailwindcss from "@tailwindcss/vite";
 import press from "@fumapress/astro";
-import { rehypeCodeDefaultOptions } from "fumadocs-core/mdx-plugins/rehype-code";
 import { docs7ConfigWatch } from "./src/plugins/docs7/astro.ts";
 
 export default defineConfig({
@@ -15,7 +14,7 @@ export default defineConfig({
           dir: "content",
           // Scraps come from GitHub, which accepts any fence language and has no
           // `## Heading [#id]` syntax.
-          rehypeCodeOptions: { ...rehypeCodeDefaultOptions, fallbackLanguage: "text" },
+          rehypeCodeOptions: { fallbackLanguage: "text" },
           remarkHeadingOptions: { customId: false },
         },
       },

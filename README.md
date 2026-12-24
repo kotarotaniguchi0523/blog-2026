@@ -50,7 +50,7 @@ pnpm run build
 
 ## ローカルのビジュアルエディタ
 
-Fumadocs 公式の Studio 0.2.6 を開発依存として固定しています。`node_modules` が導入済みなら
+Fumadocs 公式の Studio 0.3.2 を開発依存として固定しています。`node_modules` が導入済みなら
 追加のインストールは不要で、そのまま起動できます。
 
 ```sh

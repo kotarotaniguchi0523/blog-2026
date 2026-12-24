@@ -44,7 +44,7 @@ pnpm docs7:dev
 ```
 
 Docs7 は `http://localhost:3333`、トップページは `/`、プロフィールは `/about`。
-CLI はローカル依存 `@upstash/docs7@0.1.12` を `node` から直接呼ぶ。
+CLI はローカル依存 `@upstash/docs7@0.1.15` を `node` から直接呼ぶ。
 `docs7.env` の `DOCS7_RENDERER_VERSION=0.1.61` でプレビューのレンダラーを固定した。
 初回は CLI が公式の署名付きレンダラーをダウンロードするため、ネットワーク接続が必要。
 既存の環境変数は Node の `--env-file` より優先するので、意図的なバージョン上書きは可能。
@@ -281,12 +281,17 @@ Studio と Docs7 プレビューはこの移行の範囲外（`content/` は変�
   `@fumapress/astro` が `@fumadocs/astro` から使うのは既定エクスポート（`fumadocs()`）と `NoProcessedMarkdownError` だけで、
   0.3.0 にも同じ形で存在する。ビルド・開発サーバー・ブラウザでのハイドレーション（コンソールエラー 0）を確認した。
   20c5476 を含む `@fumapress/astro` がリリースされたら、更新してこの例外を削除する。
+- 2026-12-24 に `@fumapress/astro` 0.3.0、`@fumadocs/astro` 0.5.0、fumadocs-core / Base UI 版 fumadocs-ui 17.0.4 へ
+  更新した。peer が一致するようになったため、`peerDependencyRules` の例外を削除した。全ページの本文が更新前と
+  同じことをビルド結果で確認した（`llms.txt` のリンクは `.md` 付きの URL に変わった）。ヘッドレス Chromium で
+  トップ・プロフィール・Blog・Scrap の表示が更新前と同じこと、コンソールエラーが出ないこと、検索が動くことも確認した。
 - `metaLoader()` は `content/` の `**/*.{json,yaml}` をすべて読むため、Docs7 の `docs.json` も Fumadocs の
   メタファイルとして渡ってしまう。`press.config.tsx` で `meta.json` だけに絞る。
 - MDX の本文は React の island になり、ブラウザでもハイドレートされる（コンポーネントの props はシリアライズ可能であること）。
 - Astro 7 の `astro dev` はエージェント環境ではバックグラウンドで起動し、ログは `astro dev logs`、停止は `astro dev stop`。
 - pnpm の `minimumReleaseAge` により、新しい Astro 関連パッケージは pnpm が `pnpm-workspace.yaml` の
-  `minimumReleaseAgeExclude` に追加した（`astro@7.4.12`、`@astrojs/react@7.1.9` など）。
+  `minimumReleaseAgeExclude` に追加した（`astro@7.4.12`、`@astrojs/react@7.1.9` など）。待機期間を過ぎた版なので、
+  2026-12-24 の更新で削除した。
 - Docs7 側は `content/` をそのまま読むため、この移行の影響を受けない。
 
 検証: Node 24.15.0 で `pnpm test`（21件）、`pnpm types:check`（`astro sync` + `tsc`）、`pnpm knip`、`pnpm build`（9ページ、
