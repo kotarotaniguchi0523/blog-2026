@@ -6,11 +6,16 @@ import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 
-import { githubMarkdownToMdx } from '../../src/scrap/markdown.ts';
+import { githubMarkdownToMdx, type MarkdownSource } from '../../src/scrap/markdown.ts';
 
 const ISSUE_URL = 'https://github.com/owner/blog/issues/7';
-const convert = (markdown: string, footnotePrefix = 'issue') =>
-  githubMarkdownToMdx(markdown, { pageUrl: ISSUE_URL, footnotePrefix });
+const convert = (markdown: string, source: Partial<MarkdownSource> = {}) =>
+  githubMarkdownToMdx(markdown, {
+    issueUrl: ISSUE_URL,
+    headingOffset: 0,
+    footnotePrefix: 'issue',
+    ...source,
+  });
 
 /** Every node type in the page as an MDX compiler reads it; throws on invalid MDX. */
 function mdxNodeTypes(mdx: string): string[] {
@@ -77,13 +82,15 @@ describe('githubMarkdownToMdx', () => {
   it('breaks lines where GitHub does, without a trailing backslash', () => {
     assert.equal(convert('one\ntwo'), 'one\\\ntwo');
     assert.equal(convert('one<br>two'), 'one\\\ntwo');
-    assert.equal(convert('one<br>\n\n<br>\n\ntwo'), 'one\n\ntwo');
+    assert.equal(convert('one\r\ntwo'), 'one\\\ntwo');
+    assert.equal(convert('one<br>\n\n<br>\n\ntwo\n\u3000'), 'one\n\ntwo');
   });
 
   it('resolves relative links like GitHub and drops protocols that could run code', () => {
     assert.equal(convert('[other](./8)'), '[other](https://github.com/owner/blog/issues/8)');
     assert.equal(convert('[x](javascript:alert)'), `[x](${ISSUE_URL})`);
     assert.equal(convert('![alt text](data:text/html,x)'), 'alt text');
+    assert.equal(convert('![100%](50%.png)'), '100%');
     assert.equal(convert('[x][ref]\n\n[ref]: vbscript:x'), `[x](${ISSUE_URL})`);
   });
 
@@ -93,9 +100,17 @@ describe('githubMarkdownToMdx', () => {
       '[a](https://example.com/a) ![b](https://example.com/b)',
     );
     assert.equal(
-      convert('Note[^1]\n\n[^1]: Text', 'comment-id'),
+      convert('Note[^1]\n\n[^1]: Text', { footnotePrefix: 'comment-id' }),
       'Note[^comment-id-1]\n\n[^comment-id-1]: Text',
     );
+  });
+
+  it('moves headings below those of the page', () => {
+    assert.equal(convert('# One\n\n##### Five', { headingOffset: 3 }), '#### One\n\n###### Five');
+  });
+
+  it('rejects text that is too long to convert in time', () => {
+    assert.throws(() => convert('a'.repeat(20_001)), RangeError);
   });
 
   it('keeps the fence language and drops the metadata after it', () => {

@@ -1,4 +1,4 @@
-import type { Definition, Image, Parents, PhrasingContent, RootContent, Text } from 'mdast';
+import type { Definition, Heading, Image, Parents, PhrasingContent, RootContent, Text } from 'mdast';
 import remarkGfm from 'remark-gfm';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
@@ -15,6 +15,9 @@ import { renderMdx } from '../content/mdx.ts';
  *
  * This module is pure: no I/O, no clock, no environment reads.
  */
+
+/** Longer text can take the parser minutes; GitHub allows 65,536 characters. */
+const MAX_MARKDOWN_LENGTH = 20_000;
 
 const LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 const IMAGE_PROTOCOLS = new Set(['http:', 'https:']);
@@ -34,9 +37,11 @@ const BLOCK_PARENTS: ReadonlySet<Parents['type']> = new Set([
 
 const githubMarkdownParser = unified().use(remarkParse).use(remarkGfm);
 
-interface MarkdownSource {
-  /** The GitHub page the text was written on; relative links resolve against it. */
-  pageUrl: string;
+export interface MarkdownSource {
+  /** Relative links resolve against the issue, as they do on GitHub. */
+  issueUrl: string;
+  /** Moves headings below those of the page, so that none can pass for a comment header. */
+  headingOffset: number;
   /** Unique on the generated page, so that footnotes of two bodies stay apart. */
   footnotePrefix: string;
 }
@@ -46,7 +51,10 @@ interface ConversionContext extends MarkdownSource {
 }
 
 export function githubMarkdownToMdx(markdown: string, source: MarkdownSource): string {
-  const tree = githubMarkdownParser.parse(markdown);
+  if (markdown.length > MAX_MARKDOWN_LENGTH) {
+    throw new RangeError(`Markdown is longer than ${MAX_MARKDOWN_LENGTH} characters.`);
+  }
+  const tree = githubMarkdownParser.parse(markdown.replaceAll('\r\n', '\n'));
   // The first definition of a name wins, so later ones must not overwrite it.
   const definitions = new Map(
     collectDefinitions(tree).reverse().map((definition) => [definition.identifier, definition]),
@@ -64,12 +72,13 @@ function collectDefinitions(parent: Parents): Definition[] {
 function convertChildren<T extends Parents>(parent: T, context: ConversionContext): T {
   const children = (parent.children as RootContent[])
     .flatMap((child) => convertNode(child, parent, context));
-  return { ...parent, children: trimBreaks(children) };
+  return { ...parent, children: trimBlankEdges(children) };
 }
 
 /** A break at the edge of a block shows nothing on GitHub but a backslash in Markdown. */
-function trimBreaks<T extends RootContent>(nodes: T[]): T[] {
-  const isContent = (node: T) => node.type !== 'break';
+function trimBlankEdges<T extends RootContent>(nodes: T[]): T[] {
+  const isContent = (node: T) =>
+    node.type !== 'break' && !(node.type === 'text' && node.value.trim() === '');
   const end = nodes.findLastIndex(isContent) + 1;
   return end === 0 ? [] : nodes.slice(nodes.findIndex(isContent), end);
 }
@@ -77,9 +86,9 @@ function trimBreaks<T extends RootContent>(nodes: T[]): T[] {
 function convertNode(node: RootContent, parent: Parents, context: ConversionContext): RootContent[] {
   switch (node.type) {
     case 'html': {
-      const phrasing = htmlToPhrasing(node.value.trim(), context.pageUrl);
+      const phrasing = htmlToPhrasing(node.value.trim(), context.issueUrl);
       if (!BLOCK_PARENTS.has(parent.type)) return phrasing;
-      const children = trimBreaks(phrasing);
+      const children = trimBlankEdges(phrasing);
       return children.length > 0 ? [{ type: 'paragraph', children }] : [];
     }
     case 'text':
@@ -87,13 +96,17 @@ function convertNode(node: RootContent, parent: Parents, context: ConversionCont
     case 'code':
       // GitHub ignores the text after the language; the site would read it as options.
       return [{ ...node, meta: null }];
+    case 'heading': {
+      const depth = Math.min(node.depth + context.headingOffset, 6) as Heading['depth'];
+      return [convertChildren({ ...node, depth }, context)];
+    }
     case 'link': {
       // A link that could run code leads to the GitHub page instead.
-      const url = resolveUrl(node.url, context.pageUrl, LINK_PROTOCOLS) ?? context.pageUrl;
+      const url = resolveUrl(node.url, context.issueUrl, LINK_PROTOCOLS) ?? context.issueUrl;
       return [convertChildren({ ...node, url }, context)];
     }
     case 'image':
-      return [resolveImage(node, context.pageUrl)];
+      return [resolveImage(node, context.issueUrl)];
     case 'linkReference': {
       const { url, title } = findDefinition(node.identifier, context);
       return convertNode({ type: 'link', url, title, children: node.children }, parent, context);
@@ -136,7 +149,7 @@ function textToPhrasing(text: string): PhrasingContent[] {
     .map((part) => part === '\n' ? { type: 'break' } : { type: 'text', value: part });
 }
 
-function htmlToPhrasing(html: string, pageUrl: string): PhrasingContent[] {
+function htmlToPhrasing(html: string, issueUrl: string): PhrasingContent[] {
   return html
     .replaceAll(HTML_COMMENT, '')
     .split(CONVERTIBLE_TAG)
@@ -145,7 +158,7 @@ function htmlToPhrasing(html: string, pageUrl: string): PhrasingContent[] {
       if (/^<br/i.test(part)) return [{ type: 'break' }];
       const url = /^<img\s/i.test(part) ? readHtmlAttribute(part, 'src') : undefined;
       if (url === undefined) return textToPhrasing(part);
-      return [resolveImage({ type: 'image', url, alt: readHtmlAttribute(part, 'alt') }, pageUrl)];
+      return [resolveImage({ type: 'image', url, alt: readHtmlAttribute(part, 'alt') }, issueUrl)];
     });
 }
 
@@ -155,13 +168,25 @@ function readHtmlAttribute(tag: string, name: string): string | undefined {
 }
 
 /** An image that cannot be shown leaves its alternative text. */
-function resolveImage(image: Image, pageUrl: string): Image | Text {
-  const url = resolveUrl(image.url, pageUrl, IMAGE_PROTOCOLS);
-  return url === null ? { type: 'text', value: image.alt ?? '' } : { ...image, url };
+function resolveImage(image: Image, issueUrl: string): Image | Text {
+  const url = resolveUrl(image.url, issueUrl, IMAGE_PROTOCOLS);
+  return url === null || !isDecodable(url)
+    ? { type: 'text', value: image.alt ?? '' }
+    : { ...image, url };
+}
+
+/** Astro decodes image URLs, so a stray `%` would fail the whole build. */
+function isDecodable(url: string): boolean {
+  try {
+    decodeURI(url);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Returns an absolute URL, or null when it is invalid or its protocol is not allowed. */
-function resolveUrl(url: string, pageUrl: string, protocols: ReadonlySet<string>): string | null {
-  const resolved = URL.parse(url, pageUrl);
+function resolveUrl(url: string, issueUrl: string, protocols: ReadonlySet<string>): string | null {
+  const resolved = URL.parse(url, issueUrl);
   return resolved !== null && protocols.has(resolved.protocol) ? resolved.href : null;
 }

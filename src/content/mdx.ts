@@ -18,7 +18,8 @@ import { unified } from 'unified';
 const mdxParser = unified().use(remarkParse).use(remarkGfm).use(remarkMdx);
 
 const mdxSerializer = unified()
-  .use(remarkGfm)
+  // Aligned columns would pad every cell of a table to its longest one.
+  .use(remarkGfm, { tablePipeAlign: false })
   .use(remarkMdx)
   .use(remarkStringify, {
     bullet: '-',
@@ -32,7 +33,8 @@ const mdxSerializer = unified()
 export function renderMdx(tree: Root): string {
   // Not trim(): without a leading U+2028 or no-break space the text could start as ESM.
   const mdx = mdxSerializer.stringify(mergeAdjacentText(tree)).trimEnd();
-  if (containsMdxSyntax(mdxParser.parse(mdx))) {
+  // In a page this text never comes first, where the parser would skip a byte order mark.
+  if (containsMdxSyntax(mdxParser.parse(`\n${mdx}`))) {
     throw new Error('Text would become MDX syntax in a generated page.');
   }
   return mdx;
@@ -40,13 +42,15 @@ export function renderMdx(tree: Root): string {
 
 /** The serializer escapes each text node alone and would miss a word split over two. */
 function mergeAdjacentText<T extends Parents>(parent: T): T {
-  const children = (parent.children as RootContent[]).reduce<RootContent[]>((merged, child) => {
-    const previous = merged.at(-1);
+  const children: RootContent[] = [];
+  for (const child of parent.children) {
+    const previous = children.at(-1);
     if (child.type === 'text' && previous?.type === 'text') {
-      return [...merged.slice(0, -1), { type: 'text', value: previous.value + child.value }];
+      children[children.length - 1] = { type: 'text', value: previous.value + child.value };
+    } else {
+      children.push('children' in child ? mergeAdjacentText(child) : child);
     }
-    return [...merged, 'children' in child ? mergeAdjacentText(child) : child];
-  }, []);
+  }
   return { ...parent, children };
 }
 

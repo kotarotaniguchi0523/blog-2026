@@ -197,7 +197,7 @@ Zenn の Scrap のようなスレッド機能を実装しています。公開�
 - Close は非公開にしない。`state: 'closed'` のまま公開を続ける。
 - 現在のリアクション状態をそのまま反映する。承認リアクションを外すと次回のスナップショットから消える（現時点の既定）。Issue タイトル・本文、承認済みコメント本文の編集は次回同期でそのまま反映し、再承認は要求しない（確定）。
 - `contentHash` は公開内容（Issue の id・title・body・state・author と、公開コメントの id・body・author）だけから計算する。タイムスタンプや、公開対象を変えないリアクション、`issueNumber` は含めない。
-- 生の本文やタイトルを MDX に直接埋め込まない。承認後の編集は再承認なしで反映するため、Issue とコメントの本文は `githubMarkdownToMdx`（`src/scrap/markdown.ts`）、一覧のタイトルは `renderMdxLink`（`src/content/mdx.ts`、Blog と共通）を通す。`{...}`・HTML タグ・`import` / `export` 行は MDX の構文として扱わず、書かれた文字のまま表示する。`renderMdx` は出力を読み直し、MDX の構文が残っていれば例外にして同期を止める。GitHub が挿入する `<img>` と `<br>` だけを Markdown に変換し、HTML コメントは消す。
+- 生の本文やタイトルを MDX に直接埋め込まない。承認後の編集は再承認なしで反映するため、Issue とコメントの本文は `githubMarkdownToMdx`（`src/scrap/markdown.ts`）、一覧のタイトルは `renderMdxLink`（`src/content/mdx.ts`、Blog と共通）を通す。`{...}`・HTML タグ・`import` / `export` 行は MDX の構文として扱わず、書かれた文字のまま表示する。`renderMdx` は出力を読み直し、MDX の構文が残っていれば例外にする。変換できない本文（2万文字を超えるものを含む）は GitHub への案内文に置き換え、ほかのスレッドの同期は続ける。本文の見出しは、コメントの見出しに見せかけられないよう下げる。GitHub が挿入する `<img>` と `<br>` だけを Markdown に変換し、HTML コメントは消す。
 - 公開 URL の識別子には `issue.node_id` を使う。Docs7 はファイルパスをそのまま URL にするため、`^[A-Za-z0-9_-]+$` を検証したうえで `encodeURIComponent` した値を URL とファイル名の両方に使う。検証に失敗する ID は同期を失敗させる。`issueNumber` は API 用にスナップショットへ残すが、URL には使わない。
 
 ### 非同期公開（実装済み）

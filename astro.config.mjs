@@ -13,8 +13,10 @@ export default defineConfig({
       collections: {
         docs: {
           dir: "content",
-          // Scraps come from GitHub, which accepts any fence language.
+          // Scraps come from GitHub, which accepts any fence language and has no
+          // `## Heading [#id]` syntax.
           rehypeCodeOptions: { ...rehypeCodeDefaultOptions, fallbackLanguage: "text" },
+          remarkHeadingOptions: { customId: false },
         },
       },
       components: "./src/plugins/docs7/mdx.ts",
