@@ -32,7 +32,7 @@ jobs:
     # Bot-authored issues (the Renovate dashboard) are not Scraps.
     if: ${{ github.event.issue.user.type != 'Bot' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       # Push the generated MDX back to main.
       contents: write

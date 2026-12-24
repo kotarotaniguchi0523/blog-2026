@@ -19,9 +19,10 @@ import { renderMdx } from '../content/mdx.ts';
 const LINK_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
 const IMAGE_PROTOCOLS = new Set(['http:', 'https:']);
 
-const HTML_COMMENT = /<!--[\s\S]*?-->/g;
+// Like GitHub, an unclosed comment hides everything after it.
+const HTML_COMMENT = /<!--[\s\S]*?(?:-->|$)/g;
 // The only tags with a Markdown equivalent: GitHub inserts <img> for pasted images.
-const CONVERTIBLE_TAG = /(<br\s*\/?>|<img\s[^>]*>)/i;
+const CONVERTIBLE_TAG = /(<br\s*\/?>|<img\s(?:"[^"]*"|'[^']*'|[^>"'])*>)/i;
 
 /** HTML directly inside these is a block, so its inline replacement needs a paragraph. */
 const BLOCK_PARENTS: ReadonlySet<Parents['type']> = new Set([
@@ -63,17 +64,26 @@ function collectDefinitions(parent: Parents): Definition[] {
 function convertChildren<T extends Parents>(parent: T, context: ConversionContext): T {
   const children = (parent.children as RootContent[])
     .flatMap((child) => convertNode(child, parent, context));
-  return { ...parent, children };
+  return { ...parent, children: trimBreaks(children) };
+}
+
+/** A break at the edge of a block shows nothing on GitHub but a backslash in Markdown. */
+function trimBreaks<T extends RootContent>(nodes: T[]): T[] {
+  const isContent = (node: T) => node.type !== 'break';
+  const end = nodes.findLastIndex(isContent) + 1;
+  return end === 0 ? [] : nodes.slice(nodes.findIndex(isContent), end);
 }
 
 function convertNode(node: RootContent, parent: Parents, context: ConversionContext): RootContent[] {
   switch (node.type) {
     case 'html': {
-      const children = htmlToPhrasing(node.value.trim(), context.pageUrl);
-      return children.length > 0 && BLOCK_PARENTS.has(parent.type)
-        ? [{ type: 'paragraph', children }]
-        : children;
+      const phrasing = htmlToPhrasing(node.value.trim(), context.pageUrl);
+      if (!BLOCK_PARENTS.has(parent.type)) return phrasing;
+      const children = trimBreaks(phrasing);
+      return children.length > 0 ? [{ type: 'paragraph', children }] : [];
     }
+    case 'text':
+      return textToPhrasing(node.value);
     case 'code':
       // GitHub ignores the text after the language; the site would read it as options.
       return [{ ...node, meta: null }];
@@ -118,16 +128,24 @@ function prefixFootnote<T extends { identifier: string }>(
   return { ...footnote, identifier: name, label: name };
 }
 
+/** GitHub shows every newline in an issue or a comment as a line break. */
+function textToPhrasing(text: string): PhrasingContent[] {
+  return text
+    .split(/(\n)/)
+    .filter((part) => part !== '')
+    .map((part) => part === '\n' ? { type: 'break' } : { type: 'text', value: part });
+}
+
 function htmlToPhrasing(html: string, pageUrl: string): PhrasingContent[] {
   return html
     .replaceAll(HTML_COMMENT, '')
     .split(CONVERTIBLE_TAG)
     .filter((part) => part !== '')
-    .map((part): PhrasingContent => {
-      if (/^<br/i.test(part)) return { type: 'break' };
+    .flatMap((part): PhrasingContent[] => {
+      if (/^<br/i.test(part)) return [{ type: 'break' }];
       const url = /^<img\s/i.test(part) ? readHtmlAttribute(part, 'src') : undefined;
-      if (url === undefined) return { type: 'text', value: part };
-      return resolveImage({ type: 'image', url, alt: readHtmlAttribute(part, 'alt') }, pageUrl);
+      if (url === undefined) return textToPhrasing(part);
+      return [resolveImage({ type: 'image', url, alt: readHtmlAttribute(part, 'alt') }, pageUrl)];
     });
 }
 

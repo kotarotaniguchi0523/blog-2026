@@ -1,7 +1,24 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { renderMdxLink } from '../../src/content/mdx.ts';
+import { renderMdx, renderMdxLink } from '../../src/content/mdx.ts';
+
+describe('renderMdx', () => {
+  it('escapes a keyword that is split over two text nodes', () => {
+    const children = ['ex', 'port const x = 1'].map((value) => ({ type: 'text' as const, value }));
+    assert.equal(
+      renderMdx({ type: 'root', children: [{ type: 'paragraph', children }] }),
+      '&#x65;xport const x = 1',
+    );
+  });
+
+  it('fails instead of writing raw HTML as JSX', () => {
+    assert.throws(
+      () => renderMdx({ type: 'root', children: [{ type: 'html', value: '<b>x</b>' }] }),
+      /would become MDX syntax/,
+    );
+  });
+});
 
 describe('renderMdxLink', () => {
   it('shows a plain-text title as written', () => {

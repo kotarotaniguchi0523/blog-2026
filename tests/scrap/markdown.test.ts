@@ -37,6 +37,10 @@ describe('githubMarkdownToMdx', () => {
       'a <b onclick={x}>b</b> c',
       'Note[^1]\n\n[^1]: {process.version}',
       'x < y && y > {z}',
+      'ex<!-- -->port const leaked = process.env',
+      'im![port](data:x) fs from "node:fs"',
+      'Text\nexport const leaked = process.env',
+      '\u2028export const leaked = process.env',
     ];
     for (const source of sources) {
       const active = mdxNodeTypes(convert(source)).filter((type) => type.startsWith('mdx'));
@@ -66,7 +70,14 @@ describe('githubMarkdownToMdx', () => {
     );
     assert.equal(convert('<!-- template hint -->\n\nText'), 'Text');
     assert.equal(convert('<!-- only a comment -->'), '');
-    assert.ok(mdxNodeTypes(convert('one<br>two')).includes('break'));
+    assert.equal(convert('Text\n\n<!-- unclosed\nnotes'), 'Text');
+    assert.equal(convert('<img alt="a > b" src="https://example.com/a">'), '![a > b](https://example.com/a)');
+  });
+
+  it('breaks lines where GitHub does, without a trailing backslash', () => {
+    assert.equal(convert('one\ntwo'), 'one\\\ntwo');
+    assert.equal(convert('one<br>two'), 'one\\\ntwo');
+    assert.equal(convert('one<br>\n\n<br>\n\ntwo'), 'one\n\ntwo');
   });
 
   it('resolves relative links like GitHub and drops protocols that could run code', () => {
