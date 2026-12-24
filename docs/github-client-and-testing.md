@@ -7,8 +7,9 @@
 - API 通信: `@octokit/core@7.0.8`（`graphql` も同じクライアントから利用）
 - REST の全ページ取得: `@octokit/plugin-paginate-rest@16.0.0`
 - Scrap スレッドの一括取得: GraphQL `getScrapThread`
-- 入力検証: `valibot@1.5.0`
-- テスト: Vercel Labs の `emulate@0.12.3` と Node 標準テストランナー
+- 再試行とレート制限の待機: `@octokit/plugin-retry@8.1.1` / `@octokit/plugin-throttling@11.0.5`
+- 入力検証: `valibot@1.6.0`
+- テスト: Vercel Labs の `emulate@0.15.0` と Node 標準テストランナー
 
 全 API クライアントを自作せず、Octokit の型付きリクエストと `Link` によるページネーションを使う。
 ブログ固有の処理は `src/github/reader.ts` に集め、公開条件の判定から切り離す。
@@ -20,8 +21,9 @@ GitHub の応答と Scrap の設定は `src/scrap/schema.ts` で Valibot によ�
 GitHub の型との整合性を継続して保守する必要がある。型を生成する OpenAPI クライアントも選択肢だが、
 今回の GitHub 専用の処理には Octokit の小さな構成を選んだ。
 
-この構成に自動再試行・レート制限待機のプラグインは含まれない。取得失敗は呼び出し元にそのまま伝える。
-同期ジョブを追加する際は、エラーヘッダーに従った再試行と前回の公開データ保持を実装する。
+一時的なサーバーエラーは最大3回再試行する。レート制限は `retry-after` / `x-ratelimit-reset` に従い、
+120秒以内に解除される場合だけ最大2回待つ。それでも失敗した取得は呼び出し元に伝え、同期ジョブは
+何も書き込まずに終了して前回の公開データを保持する。
 
 ## 使い方
 
@@ -114,7 +116,7 @@ if (snapshot) {
   一度取得して設定する。Organization の `owner.id` は Organization 自身なので、実際にリアクションする
   管理者ユーザーの ID を使う。いずれもログイン変更後は同じ値を使える。
 - 個人リポジトリでは、同期ジョブの起動時にリポジトリ応答の `owner.id` と `ownerId` を照合し、
-  不一致なら公開処理を停止する。Organization では管理者 ID を明示するため、この照合は使えない。
+  不一致なら公開処理を停止する（`assertOwnerIdMatchesRepository`）。Organization では管理者 ID を明示するため、この照合は使えない。
 - 承認リアクションを付けたユーザーの不変な GitHub ユーザー ID が `ownerId` と一致する場合だけ
   公開する。ログインは変更・再利用され得るため認可に使わない。Issue 作成者や他のコラボレーターの
   リアクションでは公開しない。
@@ -156,8 +158,7 @@ if (snapshot) {
 - **ラベル**: ラベルは公開判定に使わない。ラベルなしの既存 Issue への承認リアクションも
   検出するため。`scrap` ラベルは発見・整理用の補助に留める。
 - **同期方式**: GitHub GraphQL のバッチ取得を主経路にし、リアクションは定期同期で検出する。
-  Webhook はコメント本文の即時反映には使えるが、リアクションにはイベントがないため、
-  承認検出の代替にはならない。
+  リアクションには Webhook イベントがないため、`issues` イベントは承認検出の代替にならない。
 - **配信**: Docs7 へ静的投影する。各リクエストで Waku RSC から GitHub API を叩く方式は、
   レート制限・遅延・トークン管理の面で不利で、Docs7 はそもそも Waku を実行しない。
 
@@ -180,7 +181,9 @@ Scrap の同期は `getScrapThread` を使う。Issue 本文、Issue のリア�
   承認検出の唯一の根拠にしない。
 - コメントの投稿・編集には GitHub Actions の `issue_comment` / `issues` イベントを使えるが、
   リアクション追加・削除には Webhook イベントがない。Webhook を足しても承認検出の定期取得は
-  不要にならない。即時性が必要ならコメント本文の更新通知として併用する。現状は未実装。
+  不要にならない。採用したイベントと理由は AGENTS.md の「非同期公開」を参照。
+- コメントの数値 ID は GraphQL の `fullDatabaseId`（BigInt、文字列で返る）から取る。`databaseId` は
+  32ビット整数で、このリポジトリの現在のコメント ID（70億台）を表せない。
 - GraphQL の1クエリはコメント100件 × リアクション100件までを含み得る。非常に大きいスレッドでは
   クエリコストとノード上限を確認し、`first` を下げるか、コメントページとリアクションページを
   分ける。100件を超えたリアクションは追加クエリで取得する。
@@ -210,7 +213,7 @@ production build の成功を確認した。
 ## 検証範囲とエミュレーターの限界
 
 Vercel Labs の [emulate](https://github.com/vercel-labs/emulate) は実験段階の API エミュレーター。
-`latest` の README だけでなく、インストールした 0.12.3 の型定義と実装を確認した。
+`latest` の README だけでなく、インストールした 0.15.0 の実装を確認した。
 
 | 範囲 | 使った実装 | 検証すること |
 | --- | --- | --- |
@@ -230,7 +233,8 @@ Vercel Labs の [emulate](https://github.com/vercel-labs/emulate) は実験段�
 - カスタム API はプロジェクトが書いた応答であり、実 GitHub との完全互換の証明ではない。
   `tests/github/reactions-emulator.ts` は読み取りエンドポイントと `Link` の必要部分だけを定義する。
   書き込み、GitHub の厳密なレート制限、ETag、Webhook 発火は再現していない。
-- GraphQL のクエリと変換は公式スキーマに合わせて実装したが、実 GitHub に対する契約テストはまだない。
+- GraphQL のクエリは 2026-12-24 に公式スキーマ（`@octokit/graphql-schema@16.0.0`）で検証し、エラーが
+  ないことを確認した。実 GitHub に対する契約テストはまだない。
   `tests/github/graphql-emulator.ts` はページングと変換の検証用で、GraphQL スキーマの互換性を保証しない。
 - 実 GitHub を使う契約テスト、認証権限の完全な再現、本番レート制限の検証はまだない。
 
@@ -246,24 +250,25 @@ provenance の配布物 SHA-512 と npm の integrity の一致を確認した�
 | --- | --- | --- |
 | `@octokit/core@7.0.8` | [metadata](https://registry.npmjs.org/@octokit/core/7.0.8) | [attestation](https://registry.npmjs.org/-/npm/v1/attestations/@octokit%2fcore@7.0.8) |
 | `@octokit/plugin-paginate-rest@16.0.0` | [metadata](https://registry.npmjs.org/@octokit/plugin-paginate-rest/16.0.0) | [attestation](https://registry.npmjs.org/-/npm/v1/attestations/@octokit%2fplugin-paginate-rest@16.0.0) |
-| `emulate@0.12.3` | [metadata](https://registry.npmjs.org/emulate/0.12.3) | [attestation](https://registry.npmjs.org/-/npm/v1/attestations/emulate@0.12.3) |
-| `valibot@1.5.0` | [metadata](https://registry.npmjs.org/valibot/1.5.0) | [attestation](https://registry.npmjs.org/-/npm/v1/attestations/valibot@1.5.0) |
+| `@octokit/plugin-retry@8.1.1` | [metadata](https://registry.npmjs.org/@octokit/plugin-retry/8.1.1) | [attestation](https://registry.npmjs.org/-/npm/v1/attestations/@octokit%2fplugin-retry@8.1.1) |
+| `@octokit/plugin-throttling@11.0.5` | [metadata](https://registry.npmjs.org/@octokit/plugin-throttling/11.0.5) | [attestation](https://registry.npmjs.org/-/npm/v1/attestations/@octokit%2fplugin-throttling@11.0.5) |
+| `emulate@0.15.0` | [metadata](https://registry.npmjs.org/emulate/0.15.0) | [attestation](https://registry.npmjs.org/-/npm/v1/attestations/emulate@0.15.0) |
+| `valibot@1.6.0` | [metadata](https://registry.npmjs.org/valibot/1.6.0) | [attestation](https://registry.npmjs.org/-/npm/v1/attestations/valibot@1.6.0) |
 
 emulate の証明は `vercel-labs/emulate` の `.github/workflows/release.yml`、コミット
-`361410f1e2e3872cf58c49277e5ce3174e040701` を指す。
+`8c0306cf59a625a0b4b9b8ed96223ea9b6ecec3f` を指す。
 依存バージョンを固定し、`pnpm-lock.yaml` を再現インストールの入力にする。
 追加4パッケージにインストール時のビルドスクリプトはなく、既存 `allowBuilds` の変更は不要だった。
 
 ## 今後決めること
 
 公開判定と入力検証は `src/scrap/publication.ts` / `src/scrap/schema.ts` に実装済み。同期ジョブは
-`src/scrap/sync.ts`、定期実行は `.github/workflows/scrap-sync.yml`（毎日 18:00 JST と手動実行）に
+`src/scrap/sync.ts`、起動は `.github/workflows/scrap-sync.yml`（起動条件は AGENTS.md）に
 実装済み。Docs7 へは生成 MDX を main に push して反映する。ラベル付与はまだ追加していない。
 残っている判断は次のとおり。
 
-- 日次 18:00 JST の反映遅延で足りるか。より短い間隔が必要か。
+- 公開リアクションの検出が日次 18:00 JST で足りるか。より短い間隔が必要か。
 - GraphQL クエリの実 GitHub に対する契約テスト（スキーマ互換性の確認）。
-- GitHub API のレート制限と認証トークンの扱い。失敗時の再試行と前回公開データの保持。
 - リアクション削除による取り下げを既定のまま確定するか。
 - Organization 所有リポジトリで、公開を許可する管理者1名の GitHub ユーザー ID を `ownerId` に
   するか（Organization 自身はリアクションできないため、管理者ユーザーを明示する必要がある）。

@@ -1,8 +1,12 @@
 name: Scrap sync
 
 on:
+  # Every run syncs all threads from the current GitHub state, so an event is only a
+  # signal to run now and none of its payload is used as content.
+  issues:
+    types: [edited, deleted, transferred, closed, reopened]
   schedule:
-    # 毎日 18:00 JST (09:00 UTC)
+    # 毎日 18:00 JST (09:00 UTC)。リアクションとコメントの変更はここで検出する。
     - cron: '0 9 * * *'
   workflow_dispatch:
     inputs:
@@ -14,15 +18,21 @@ on:
 # Default-deny. Every actual scope is granted per job below.
 permissions: {}
 
+# A newer run replaces the waiting one, which is safe because each run is a full sync.
+# Runs that publish nothing get their own group; otherwise they would replace a waiting sync.
 concurrency:
-  group: scrap-sync
+  group: >-
+    ${{ (inputs.dry_run || github.event.issue.user.type == 'Bot')
+    && format('scrap-sync-no-publish-{0}', github.run_id) || 'scrap-sync' }}
   cancel-in-progress: false
 
 jobs:
   sync:
     name: Sync scraps from GitHub Issues
+    # Bot-authored issues (the Renovate dashboard) are not Scraps.
+    if: ${{ github.event.issue.user.type != 'Bot' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     permissions:
       # Push the generated MDX back to main.
       contents: write
@@ -77,19 +87,36 @@ jobs:
         timeout-minutes: 5
         run: pnpm docs7:ignore
 
-      - name: Commit and push
+      - name: Detect content changes
+        id: content
         if: ${{ inputs.dry_run != true }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          changes="$(git status --porcelain -- content)"
+          if [[ -n "${changes}" ]]; then
+            echo "changed=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "No scrap changes."
+          fi
+
+      # The push below deploys the site, and pushes by GITHUB_TOKEN do not start the
+      # Content checks workflow. On failure the last published content stays online.
+      - name: Check drafts, indexes, tests, types, and build
+        if: ${{ steps.content.outputs.changed == 'true' }}
+        shell: bash
+        timeout-minutes: 10
+        run: pnpm content:check
+
+      - name: Commit and push
+        if: ${{ steps.content.outputs.changed == 'true' }}
         shell: bash
         timeout-minutes: 10
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          changes="$(git status --porcelain -- content)"
-          if [[ -z "${changes}" ]]; then
-            echo "No scrap changes."
-            exit 0
-          fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A content

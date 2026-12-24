@@ -1,7 +1,13 @@
 import { Octokit } from '@octokit/core';
 import { paginateRest } from '@octokit/plugin-paginate-rest';
+import { retry } from '@octokit/plugin-retry';
+import { throttling } from '@octokit/plugin-throttling';
 
-const PaginatedOctokit = Octokit.plugin(paginateRest);
+const ReaderOctokit = Octokit.plugin(paginateRest, retry, throttling);
+
+/** Waiting longer than this would outlive the sync job; the next run catches up instead. */
+const MAX_RATE_LIMIT_WAIT_SECONDS = 120;
+const MAX_RATE_LIMIT_RETRIES = 2;
 
 /** A single GitHub path segment; rejects empty names and `.` / `..`. */
 const GITHUB_NAME_PATTERN = /^(?!\.{1,2}$)[A-Za-z0-9_.-]+$/;
@@ -29,7 +35,7 @@ const SCRAP_THREAD_QUERY = `
         comments(first: 100, after: $commentsAfter) {
           nodes {
             id
-            databaseId
+            fullDatabaseId
             body
             createdAt
             author { login }
@@ -121,7 +127,8 @@ interface GraphQLReactionConnection {
 
 interface GraphQLIssueComment {
   id: string;
-  databaseId: number | null;
+  /** A BigInt, sent as a string: comment IDs no longer fit the 32-bit `databaseId`. */
+  fullDatabaseId: string | null;
   body: string;
   createdAt: string;
   author: { login: string } | null;
@@ -164,10 +171,14 @@ export function createGitHubReader(options: GitHubReaderOptions) {
   const { owner, repo } = options;
   assertGitHubName(owner, 'owner');
   assertGitHubName(repo, 'repo');
-  const client = new PaginatedOctokit({
+  const client = new ReaderOctokit({
     auth: options.token,
     baseUrl: options.baseUrl,
     userAgent: 'blog-2026-github-reader',
+    throttle: {
+      onRateLimit: shouldRetryAfterRateLimit,
+      onSecondaryRateLimit: shouldRetryAfterRateLimit,
+    },
   });
   const repository = { owner, repo, per_page: 100 };
 
@@ -196,6 +207,12 @@ export function createGitHubReader(options: GitHubReaderOptions) {
   }
 
   return {
+    /** The account that owns the repository, for checking the configured approver. */
+    async getRepositoryOwner() {
+      const { data } = await client.request('GET /repos/{owner}/{repo}', { owner, repo });
+      return data.owner;
+    },
+
     async listIssues() {
       // Include closed issues and issues without labels. Close is not unpublish.
       // GitHub's Issues endpoint also returns PRs; those are not Scrap sources.
@@ -274,7 +291,7 @@ export function createGitHubReader(options: GitHubReaderOptions) {
         for (const comment of current.comments.nodes) {
           comments.push({
             comment: {
-              id: requireDatabaseId(comment.databaseId, comment.id),
+              id: parseFullDatabaseId(comment.fullDatabaseId, comment.id),
               node_id: comment.id,
               body: comment.body,
               user: mapAuthor(comment.author),
@@ -311,6 +328,15 @@ export function createGitHubReader(options: GitHubReaderOptions) {
   };
 }
 
+function shouldRetryAfterRateLimit(
+  retryAfter: number,
+  _options: object,
+  _octokit: unknown,
+  retryCount: number,
+): boolean {
+  return retryCount < MAX_RATE_LIMIT_RETRIES && retryAfter <= MAX_RATE_LIMIT_WAIT_SECONDS;
+}
+
 function mapReaction(reaction: GraphQLReaction): GitHubScrapReactionSource {
   const content = REACTION_CONTENT_BY_GRAPHQL[reaction.content];
   if (!content) {
@@ -329,11 +355,11 @@ function mapAuthor(author: { login: string } | null): { login: string } | null {
   return author === null ? null : { login: author.login };
 }
 
-function requireDatabaseId(value: number | null, nodeId: string): number {
+function parseFullDatabaseId(value: string | null, nodeId: string): number {
   if (value === null) {
     throw new TypeError(`GitHub did not return a database ID for comment ${nodeId}.`);
   }
-  return value;
+  return Number(value);
 }
 
 function assertGitHubName(value: string, label: string): void {

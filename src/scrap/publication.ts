@@ -9,6 +9,7 @@ import {
   type IssueSource,
   type PublicationPolicy,
   type ReactionSource,
+  type RepositoryOwner,
   type ScrapId,
   type ScrapState,
 } from './schema.ts';
@@ -19,6 +20,7 @@ export {
   parseIssueSource,
   parsePublicationPolicy,
   parseReactionSource,
+  parseRepositoryOwner,
 } from './schema.ts';
 
 export type {
@@ -115,6 +117,19 @@ export function buildScrapSnapshot(
       comments,
     }),
   };
+}
+
+/**
+ * A user-owned repository has exactly one possible approver: its owner. An
+ * organization cannot react, so there the configured administrator is trusted as is.
+ */
+export function assertOwnerIdMatchesRepository(
+  repositoryOwner: RepositoryOwner,
+  policy: PublicationPolicy,
+): void {
+  if (repositoryOwner.type === 'User' && repositoryOwner.id !== policy.ownerId) {
+    throw new Error('SCRAP_OWNER_ID does not match the owner of this repository.');
+  }
 }
 
 function hasApproval(reactions: readonly ReactionSource[], policy: PublicationPolicy): boolean {

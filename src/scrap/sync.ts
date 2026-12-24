@@ -5,11 +5,13 @@ import { fileURLToPath } from 'node:url';
 
 import { createGitHubReader } from '../github/reader.ts';
 import {
+  assertOwnerIdMatchesRepository,
   buildScrapSnapshot,
   parseCommentCandidate,
   parseIssueSource,
   parsePublicationPolicy,
   parseReactionSource,
+  parseRepositoryOwner,
   type ScrapSnapshot,
 } from './publication.ts';
 import {
@@ -37,11 +39,16 @@ async function main(): Promise<void> {
     owner,
     repo,
     token: process.env.GITHUB_TOKEN,
+    // GitHub Actions sets this; the tests point it at a local emulator.
+    baseUrl: process.env.GITHUB_API_URL,
   });
+  assertOwnerIdMatchesRepository(parseRepositoryOwner(await reader.getRepositoryOwner()), policy);
 
   const issues = await reader.listIssues();
   const published: ScrapSnapshot[] = [];
   for (const issue of issues) {
+    // The list already counts reactions, so threads nobody approved need no request.
+    if (issue.reactions?.[policy.reaction] === 0) continue;
     const thread = await reader.getScrapThread(issue.number);
     const snapshot = buildScrapSnapshot(
       {

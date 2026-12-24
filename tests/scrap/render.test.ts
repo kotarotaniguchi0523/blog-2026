@@ -111,6 +111,42 @@ describe('renderScrapIndex', () => {
 });
 
 describe('renderScrapPage', () => {
+  it('escapes MDX syntax in the body and in comments', () => {
+    const output = renderScrapPage(
+      snapshot({
+        body: 'Body {process.version}',
+        comments: [
+          { id: 1, body: 'Edited {process.version}', login: 'user-1', createdAt: '2026-01-02T00:00:00Z' },
+        ],
+      }),
+      { owner: 'owner', repo: 'blog', language: 'en' },
+    );
+    assert.ok(output.includes('Body \\{process.version}'));
+    assert.ok(output.includes('Edited \\{process.version}'));
+  });
+
+  it('shows a notice in place of a body that cannot be converted', () => {
+    const output = renderScrapPage(
+      snapshot({
+        body: 'Issue body.',
+        comments: [
+          { id: 1, body: '>'.repeat(3000), login: 'user-1', createdAt: '2026-01-02T00:00:00Z' },
+        ],
+      }),
+      { owner: 'owner', repo: 'blog', language: 'en' },
+    );
+    assert.ok(output.includes('Issue body.'));
+    assert.ok(output.includes('This text cannot be shown here.'));
+  });
+
+  it('shows the empty state for a body that is only an HTML comment', () => {
+    const output = renderScrapPage(
+      snapshot({ body: '<!-- hint -->' }),
+      { owner: 'owner', repo: 'blog', language: 'en' },
+    );
+    assert.ok(output.includes('No body.'));
+  });
+
   it('renders the issue, approved comments, and GitHub links', () => {
     const output = renderScrapPage(
       snapshot({

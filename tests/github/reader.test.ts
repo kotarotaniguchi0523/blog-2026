@@ -141,7 +141,7 @@ describe('GitHub reads against emulate built-in GitHub', () => {
     await assert.rejects(reader.getIssue(9999), { status: 404 });
   });
 
-  it('records the built-in emulator limitation: no Reactions API in 0.12.3', async () => {
+  it('records the built-in emulator limitation: no Reactions API in 0.15.0', async () => {
     const issue = await createIssue();
     await assert.rejects(reader.listIssueReactions(issue.number), { status: 404 });
   });
@@ -209,7 +209,7 @@ describe('GitHub GraphQL Scrap thread', () => {
         thread.issueReactions.map((item) => item.content),
         ['rocket', 'heart', 'eyes'],
       );
-      assert.deepEqual(thread.comments.map((item) => item.comment.id), [10, 20, 30]);
+      assert.deepEqual(thread.comments.map((item) => item.comment.id), [7_000_000_010, 7_000_000_020, 7_000_000_030]);
       assert.equal(github.snapshot().state.requests, 3);
 
       const policy = parsePublicationPolicy({ ownerId: 1 });

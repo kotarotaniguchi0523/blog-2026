@@ -203,16 +203,20 @@ pnpm test
 
 ### Scrap の同期
 
-`.github/workflows/scrap-sync.yml` が毎日 18:00 JST に GitHub Issues を読み、公開承認された
-スレッドを `content/scraps/` と `content/en/scraps/` に書き出します。手動で実行する場合は
-Actions の **Run workflow**、または次のコマンドを使います。
+`.github/workflows/scrap-sync.yml` が GitHub Issues を読み、公開承認されたスレッドを
+`content/scraps/` と `content/en/scraps/` に書き出します。実行されるのは次のときです。
+
+- Issue の編集・削除・移管・クローズ・再オープン
+- 毎日 18:00 JST（🚀 リアクションの付け外しと、コメントの投稿・編集・削除はここで反映します）
+- Actions の **Run workflow**、または次のコマンドによる手動実行
 
 ```sh
 GITHUB_REPOSITORY=owner/repo SCRAP_OWNER_ID=123 GITHUB_TOKEN=... pnpm scrap:sync
 pnpm scrap:sync --dry-run
 ```
 
-`SCRAP_OWNER_ID` はリポジトリの Variables に設定してください。同期結果は main へ push され、
+`SCRAP_OWNER_ID` はリポジトリの Variables に設定してください。未設定だと同期は必ず失敗します。
+内容に変更があれば `pnpm content:check` を通してから main へ push し、
 Docs7 の既存の GitHub 連携でデプロイされます。個別スレッドは `content/docs.json` の
 ナビゲーションには追加せず、`/scraps/<node_id>` のパスで配信します。
 
@@ -245,5 +249,5 @@ pnpm lint:actions
 
 ## ロードマップ
 
-- **Scrap 機能**: Zenn の「Scrap」のようなスレッド機能(GitHub Issue + コメントを時系列スレッドとして表示)。毎日 18:00 JST の同期と手動実行に対応。詳細は [AGENTS.md](./AGENTS.md) を参照。
+- **Scrap 機能**: Zenn の「Scrap」のようなスレッド機能(GitHub Issue + コメントを時系列スレッドとして表示)。詳細は [AGENTS.md](./AGENTS.md) を参照。
 - **Docs7 デプロイ**: https://merino-dev.docs7.io で本番公開。GitHub App を `blog-2026` に接続し、`main`・`content` からの自動デプロイを設定済み。

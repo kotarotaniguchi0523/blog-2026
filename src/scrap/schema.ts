@@ -134,6 +134,12 @@ const CommentCandidateSchema = v.object({
 });
 export type CommentCandidate = v.InferOutput<typeof CommentCandidateSchema>;
 
+const RepositoryOwnerSchema = v.object({
+  id: GitHubUserIdSchema,
+  type: v.pipe(v.string(), v.nonEmpty()),
+});
+export type RepositoryOwner = v.InferOutput<typeof RepositoryOwnerSchema>;
+
 const PublicationPolicyInputSchema = v.strictObject({
   ownerId: GitHubUserIdSchema,
   reaction: v.optional(ApprovalReactionSchema, 'rocket'),
@@ -159,6 +165,10 @@ export function parseReactionSource(input: unknown): ReactionSource {
 
 export function parseCommentCandidate(input: unknown): CommentCandidate {
   return v.parse(CommentCandidateSchema, input);
+}
+
+export function parseRepositoryOwner(input: unknown): RepositoryOwner {
+  return v.parse(RepositoryOwnerSchema, input);
 }
 
 /** Validates configuration at the boundary and normalizes it for comparison. */
