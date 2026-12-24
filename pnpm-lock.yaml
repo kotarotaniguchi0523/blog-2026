@@ -252,8 +252,8 @@ importers:
         specifier: ^19.3.0
         version: 19.3.0(@types/react@19.3.0)
       '@upstash/docs7':
-        specifier: 0.1.12
-        version: 0.1.12
+        specifier: 0.1.15
+        version: 0.1.15
       emulate:
         specifier: 0.15.0
         version: 0.15.0
@@ -2162,8 +2162,8 @@ packages:
   '@ungap/structured-clone@1.4.0':
     resolution: {integrity: sha512-1mEZtMKPM09vDmQt5y7YvmN2+DFTP7Tg0EWXdic8/C6VRnpb33e4ghisCIE3WZjsE2N8mf+QV1Zqh7ZFYLWInQ==}
 
-  '@upstash/docs7@0.1.12':
-    resolution: {integrity: sha512-+3uDrgCO3mWy6thNDiYLm4OBK/sQundjU47zRKkvZP3+X6OC+KEOVuRTrgT5RgnaZ0JBwMdalgnEvjzdwUB3xg==}
+  '@upstash/docs7@0.1.15':
+    resolution: {integrity: sha512-QQOqdxxaBSwCTgEyxsBS7Hwi2DqOOObRCL8Zet8lU3FjkRAYeYFxIQn4uD5vzYzMhYAyZgB8OkCuF1LMOOohQA==}
     engines: {node: '>=20.19'}
     hasBin: true
 
@@ -5731,7 +5731,7 @@ snapshots:
 
   '@ungap/structured-clone@1.4.0': {}
 
-  '@upstash/docs7@0.1.12':
+  '@upstash/docs7@0.1.15':
     dependencies:
       boxen: 8.0.1
       commander: 14.0.3
