@@ -214,9 +214,6 @@ importers:
       remark-stringify:
         specifier: 11.0.0
         version: 11.0.0
-      shiki:
-        specifier: 4.6.0
-        version: 4.6.0
       takumi-js:
         specifier: ^2.20.0
         version: 2.20.0(csstype@3.2.3)(react@19.3.1)

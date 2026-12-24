@@ -116,7 +116,7 @@ if (snapshot) {
   一度取得して設定する。Organization の `owner.id` は Organization 自身なので、実際にリアクションする
   管理者ユーザーの ID を使う。いずれもログイン変更後は同じ値を使える。
 - 個人リポジトリでは、同期ジョブの起動時にリポジトリ応答の `owner.id` と `ownerId` を照合し、
-  不一致なら公開処理を停止する（`assertApproverOwnsRepository`）。Organization では管理者 ID を明示するため、この照合は使えない。
+  不一致なら公開処理を停止する（`assertOwnerIdMatchesRepository`）。Organization では管理者 ID を明示するため、この照合は使えない。
 - 承認リアクションを付けたユーザーの不変な GitHub ユーザー ID が `ownerId` と一致する場合だけ
   公開する。ログインは変更・再利用され得るため認可に使わない。Issue 作成者や他のコラボレーターの
   リアクションでは公開しない。
@@ -158,8 +158,7 @@ if (snapshot) {
 - **ラベル**: ラベルは公開判定に使わない。ラベルなしの既存 Issue への承認リアクションも
   検出するため。`scrap` ラベルは発見・整理用の補助に留める。
 - **同期方式**: GitHub GraphQL のバッチ取得を主経路にし、リアクションは定期同期で検出する。
-  Webhook はコメント本文の即時反映には使えるが、リアクションにはイベントがないため、
-  承認検出の代替にはならない。
+  リアクションには Webhook イベントがないため、`issues` イベントは承認検出の代替にならない。
 - **配信**: Docs7 へ静的投影する。各リクエストで Waku RSC から GitHub API を叩く方式は、
   レート制限・遅延・トークン管理の面で不利で、Docs7 はそもそも Waku を実行しない。
 
@@ -182,8 +181,7 @@ Scrap の同期は `getScrapThread` を使う。Issue 本文、Issue のリア�
   承認検出の唯一の根拠にしない。
 - コメントの投稿・編集には GitHub Actions の `issue_comment` / `issues` イベントを使えるが、
   リアクション追加・削除には Webhook イベントがない。Webhook を足しても承認検出の定期取得は
-  不要にならない。`scrap-sync.yml` は `issues` イベントと日次実行を併用する。`issue_comment` は
-  誰でも書き込み権限のあるジョブを起動できるため使わない（jactionlint の `dangerous-triggers`）。
+  不要にならない。採用したイベントと理由は AGENTS.md の「非同期公開」を参照。
 - コメントの数値 ID は GraphQL の `fullDatabaseId`（BigInt、文字列で返る）から取る。`databaseId` は
   32ビット整数で、このリポジトリの現在のコメント ID（70億台）を表せない。
 - GraphQL の1クエリはコメント100件 × リアクション100件までを含み得る。非常に大きいスレッドでは
@@ -215,8 +213,7 @@ production build の成功を確認した。
 ## 検証範囲とエミュレーターの限界
 
 Vercel Labs の [emulate](https://github.com/vercel-labs/emulate) は実験段階の API エミュレーター。
-`latest` の README だけでなく、インストールした 0.12.3 の型定義と実装を確認した。2026-12-24 に 0.15.0 へ更新し、全テストの成功と、内蔵 GitHub に
-Reactions API がまだないことを確認した。
+`latest` の README だけでなく、インストールした 0.15.0 の実装を確認した。
 
 | 範囲 | 使った実装 | 検証すること |
 | --- | --- | --- |
@@ -266,7 +263,7 @@ emulate の証明は `vercel-labs/emulate` の `.github/workflows/release.yml`�
 ## 今後決めること
 
 公開判定と入力検証は `src/scrap/publication.ts` / `src/scrap/schema.ts` に実装済み。同期ジョブは
-`src/scrap/sync.ts`、起動は `.github/workflows/scrap-sync.yml`（Issue のイベント、毎日 18:00 JST、手動）に
+`src/scrap/sync.ts`、起動は `.github/workflows/scrap-sync.yml`（起動条件は AGENTS.md）に
 実装済み。Docs7 へは生成 MDX を main に push して反映する。ラベル付与はまだ追加していない。
 残っている判断は次のとおり。
 

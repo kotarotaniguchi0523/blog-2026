@@ -1,3 +1,4 @@
+import { renderMdxLink } from '../content/mdx.ts';
 import { githubMarkdownToMdx } from './markdown.ts';
 import type { ScrapSnapshot } from './publication.ts';
 
@@ -93,7 +94,7 @@ export function renderScrapIndex(
       snapshot.state === 'open' ? labels.open : labels.closed,
       commentCount(snapshot.comments.length, context.language),
     ].join(' · ');
-    lines.push(`- [${escapeLinkText(snapshot.title)}](${href}) — ${meta}`);
+    lines.push(`- ${renderMdxLink(snapshot.title, href)} — ${meta}`);
   }
   lines.push('');
   return lines.join('\n');
@@ -125,7 +126,7 @@ export function renderScrapPage(
     `- ${labels.createdAt}: ${formatDate(snapshot.createdAt)}`,
     `- ${labels.state}: ${snapshot.state === 'open' ? labels.open : labels.closed}`,
     '',
-    githubMarkdownToMdx(snapshot.body, issueUrl) || labels.noBody,
+    githubMarkdownToMdx(snapshot.body, { pageUrl: issueUrl, footnotePrefix: 'issue' }) || labels.noBody,
     '',
     `## ${labels.comments}`,
     '',
@@ -140,7 +141,7 @@ export function renderScrapPage(
     lines.push(
       `### ${formatAuthor(comment.author, labels.unknown)} · ${formatDate(comment.createdAt)}`,
       '',
-      githubMarkdownToMdx(comment.body, issueUrl) || labels.noBody,
+      githubMarkdownToMdx(comment.body, { pageUrl: issueUrl, footnotePrefix: comment.id }) || labels.noBody,
       '',
     );
   }
@@ -165,11 +166,4 @@ function formatDate(value: string): string {
 function commentCount(count: number, language: ScrapLanguage): string {
   if (language === 'ja') return `${count} 件のコメント`;
   return count === 1 ? '1 comment' : `${count} comments`;
-}
-
-function escapeLinkText(value: string): string {
-  // The title is plain text on GitHub; `{` and `<` would start MDX syntax here.
-  return value
-    .replaceAll(/[\\[\]{}<`*_]/g, '\\$&')
-    .replaceAll(/\s*\n\s*/g, ' ');
 }

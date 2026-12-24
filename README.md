@@ -249,5 +249,5 @@ pnpm lint:actions
 
 ## ロードマップ
 
-- **Scrap 機能**: Zenn の「Scrap」のようなスレッド機能(GitHub Issue + コメントを時系列スレッドとして表示)。Issue のイベント、毎日 18:00 JST、手動実行で同期。詳細は [AGENTS.md](./AGENTS.md) を参照。
+- **Scrap 機能**: Zenn の「Scrap」のようなスレッド機能(GitHub Issue + コメントを時系列スレッドとして表示)。詳細は [AGENTS.md](./AGENTS.md) を参照。
 - **Docs7 デプロイ**: https://merino-dev.docs7.io で本番公開。GitHub App を `blog-2026` に接続し、`main`・`content` からの自動デプロイを設定済み。

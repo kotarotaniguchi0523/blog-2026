@@ -1,18 +1,17 @@
-import type { Code, Image, Nodes, Paragraph, PhrasingContent, Root, RootContent, Text } from 'mdast';
+import type { Definition, Image, Parents, PhrasingContent, RootContent, Text } from 'mdast';
 import remarkGfm from 'remark-gfm';
-import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
-import remarkStringify from 'remark-stringify';
-import { bundledLanguages } from 'shiki/langs';
 import { unified } from 'unified';
 
+import { renderMdx } from '../content/mdx.ts';
+
 /**
- * Turns GitHub Markdown from an issue or a comment into inert MDX.
+ * Converts the GitHub Markdown of an issue or a comment to MDX.
  *
- * The generated pages are MDX, where `{...}` and `import` / `export` run at build
- * time and `<br>` or `<!-- -->` is a syntax error. Approved text can be edited later
- * without a new approval, also by its author, so it must never reach the page as MDX
- * syntax: braces, tags, and ESM lines are escaped and shown as written.
+ * Approved text can be edited later without a new approval, also by its author, so
+ * raw text must never become MDX syntax. `renderMdx` escapes it; this module first
+ * replaces what only works on GitHub: HTML, relative links, and names that are
+ * unique in one body but not on a page with several.
  *
  * This module is pure: no I/O, no clock, no environment reads.
  */
@@ -24,100 +23,127 @@ const HTML_COMMENT = /<!--[\s\S]*?-->/g;
 // The only tags with a Markdown equivalent: GitHub inserts <img> for pasted images.
 const CONVERTIBLE_TAG = /(<br\s*\/?>|<img\s[^>]*>)/i;
 
-const parser = unified().use(remarkParse).use(remarkGfm);
-
-const serializer = unified()
-  .use(remarkGfm)
-  .use(remarkMdx)
-  .use(remarkStringify, {
-    bullet: '-',
-    unsafe: [
-      // An MDX document runs a block that starts with one of these words as ESM.
-      { atBreak: true, character: 'i', after: 'mport\\b' },
-      { atBreak: true, character: 'e', after: 'xport\\b' },
-    ],
-  });
-
-/** `baseUrl` is the GitHub page the text was written on; relative links resolve against it. */
-export function githubMarkdownToMdx(markdown: string, baseUrl: string): string {
-  const tree = parser.parse(markdown);
-  const safe: Root = {
-    ...tree,
-    children: tree.children.flatMap((node) => toInertBlock(node, baseUrl)),
-  };
-  return serializer.stringify(safe).trim();
-}
-
-function toInertBlock(node: RootContent, baseUrl: string): RootContent[] {
-  if (node.type === 'image') return [toInertImage(node, baseUrl)];
-  if (node.type === 'code') return [toInertCode(node)];
-  if (node.type !== 'html') return [toInert(node, baseUrl)];
-  const children = htmlToPhrasing(node.value.trim(), baseUrl);
-  if (children.length === 0) return [];
-  return [{ type: 'paragraph', children } satisfies Paragraph];
-}
-
-function toInert<T extends Nodes>(node: T, baseUrl: string): T {
-  // A link that could run code leads to the GitHub page instead.
-  const linked = 'url' in node
-    ? { ...node, url: resolveUrl(node.url, baseUrl, LINK_PROTOCOLS) ?? baseUrl }
-    : node;
-  if (!('children' in linked)) return linked;
-
-  const isPhrasingParent = PHRASING_PARENTS.has(linked.type);
-  const children = (linked.children as RootContent[]).flatMap((child): RootContent[] =>
-    child.type === 'html' && isPhrasingParent
-      ? htmlToPhrasing(child.value, baseUrl)
-      : toInertBlock(child, baseUrl));
-  return { ...linked, children } as T;
-}
-
-const PHRASING_PARENTS: ReadonlySet<string> = new Set([
-  'paragraph',
-  'heading',
-  'emphasis',
-  'strong',
-  'delete',
-  'link',
-  'linkReference',
-  'tableCell',
+/** HTML directly inside these is a block, so its inline replacement needs a paragraph. */
+const BLOCK_PARENTS: ReadonlySet<Parents['type']> = new Set([
+  'root',
+  'blockquote',
+  'listItem',
+  'footnoteDefinition',
 ]);
 
-/** GitHub ignores an unknown language and the fence's metadata; the site build would fail. */
-function toInertCode(code: Code): Code {
-  const lang = code.lang?.toLowerCase();
-  return { ...code, lang: lang !== undefined && lang in bundledLanguages ? lang : null, meta: null };
+const githubMarkdownParser = unified().use(remarkParse).use(remarkGfm);
+
+interface MarkdownSource {
+  /** The GitHub page the text was written on; relative links resolve against it. */
+  pageUrl: string;
+  /** Unique on the generated page, so that footnotes of two bodies stay apart. */
+  footnotePrefix: string;
 }
 
-function toInertImage(image: Image, baseUrl: string): Image | Text {
-  const url = resolveUrl(image.url, baseUrl, IMAGE_PROTOCOLS);
-  return url === null ? { type: 'text', value: image.alt ?? '' } : { ...image, url };
+interface ConversionContext extends MarkdownSource {
+  definitions: ReadonlyMap<string, Definition>;
 }
 
-function htmlToPhrasing(html: string, baseUrl: string): PhrasingContent[] {
+export function githubMarkdownToMdx(markdown: string, source: MarkdownSource): string {
+  const tree = githubMarkdownParser.parse(markdown);
+  // The first definition of a name wins, so later ones must not overwrite it.
+  const definitions = new Map(
+    collectDefinitions(tree).reverse().map((definition) => [definition.identifier, definition]),
+  );
+  return renderMdx(convertChildren(tree, { ...source, definitions }));
+}
+
+function collectDefinitions(parent: Parents): Definition[] {
+  return parent.children.flatMap((child) => {
+    if (child.type === 'definition') return [child];
+    return 'children' in child ? collectDefinitions(child) : [];
+  });
+}
+
+function convertChildren<T extends Parents>(parent: T, context: ConversionContext): T {
+  const children = (parent.children as RootContent[])
+    .flatMap((child) => convertNode(child, parent, context));
+  return { ...parent, children };
+}
+
+function convertNode(node: RootContent, parent: Parents, context: ConversionContext): RootContent[] {
+  switch (node.type) {
+    case 'html': {
+      const children = htmlToPhrasing(node.value.trim(), context.pageUrl);
+      return children.length > 0 && BLOCK_PARENTS.has(parent.type)
+        ? [{ type: 'paragraph', children }]
+        : children;
+    }
+    case 'code':
+      // GitHub ignores the text after the language; the site would read it as options.
+      return [{ ...node, meta: null }];
+    case 'link': {
+      // A link that could run code leads to the GitHub page instead.
+      const url = resolveUrl(node.url, context.pageUrl, LINK_PROTOCOLS) ?? context.pageUrl;
+      return [convertChildren({ ...node, url }, context)];
+    }
+    case 'image':
+      return [resolveImage(node, context.pageUrl)];
+    case 'linkReference': {
+      const { url, title } = findDefinition(node.identifier, context);
+      return convertNode({ type: 'link', url, title, children: node.children }, parent, context);
+    }
+    case 'imageReference': {
+      const { url, title } = findDefinition(node.identifier, context);
+      return convertNode({ type: 'image', url, title, alt: node.alt }, parent, context);
+    }
+    case 'definition':
+      return [];
+    case 'footnoteReference':
+      return [prefixFootnote(node, context)];
+    case 'footnoteDefinition':
+      return [convertChildren(prefixFootnote(node, context), context)];
+    default:
+      return ['children' in node ? convertChildren(node, context) : node];
+  }
+}
+
+function findDefinition(identifier: string, { definitions }: ConversionContext): Definition {
+  const definition = definitions.get(identifier);
+  // The parser only creates a reference when its definition exists.
+  if (definition === undefined) throw new TypeError(`Missing link definition: ${identifier}`);
+  return definition;
+}
+
+function prefixFootnote<T extends { identifier: string }>(
+  footnote: T,
+  { footnotePrefix }: ConversionContext,
+): T {
+  const name = `${footnotePrefix}-${footnote.identifier}`;
+  return { ...footnote, identifier: name, label: name };
+}
+
+function htmlToPhrasing(html: string, pageUrl: string): PhrasingContent[] {
   return html
     .replaceAll(HTML_COMMENT, '')
     .split(CONVERTIBLE_TAG)
     .filter((part) => part !== '')
     .map((part): PhrasingContent => {
       if (/^<br/i.test(part)) return { type: 'break' };
-      const src = /^<img\s/i.test(part) ? attribute(part, 'src') : null;
-      if (src !== null) {
-        return toInertImage({ type: 'image', url: src, alt: attribute(part, 'alt') ?? '' }, baseUrl);
-      }
-      return { type: 'text', value: part };
+      const url = /^<img\s/i.test(part) ? readHtmlAttribute(part, 'src') : undefined;
+      if (url === undefined) return { type: 'text', value: part };
+      return resolveImage({ type: 'image', url, alt: readHtmlAttribute(part, 'alt') }, pageUrl);
     });
 }
 
-function attribute(tag: string, name: string): string | null {
+function readHtmlAttribute(tag: string, name: string): string | undefined {
   const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag);
-  const value = match?.[1] ?? match?.[2];
-  return value === undefined ? null : value.replaceAll('&amp;', '&');
+  return (match?.[1] ?? match?.[2])?.replaceAll('&amp;', '&');
 }
 
-/** Returns an absolute URL, or null when it is invalid or its protocol could run code. */
-function resolveUrl(url: string, baseUrl: string, protocols: ReadonlySet<string>): string | null {
-  if (!URL.canParse(url, baseUrl)) return null;
-  const resolved = new URL(url, baseUrl);
-  return protocols.has(resolved.protocol) ? resolved.href : null;
+/** An image that cannot be shown leaves its alternative text. */
+function resolveImage(image: Image, pageUrl: string): Image | Text {
+  const url = resolveUrl(image.url, pageUrl, IMAGE_PROTOCOLS);
+  return url === null ? { type: 'text', value: image.alt ?? '' } : { ...image, url };
+}
+
+/** Returns an absolute URL, or null when it is invalid or its protocol is not allowed. */
+function resolveUrl(url: string, pageUrl: string, protocols: ReadonlySet<string>): string | null {
+  const resolved = URL.parse(url, pageUrl);
+  return resolved !== null && protocols.has(resolved.protocol) ? resolved.href : null;
 }

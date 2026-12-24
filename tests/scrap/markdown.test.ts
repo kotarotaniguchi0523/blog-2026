@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { Nodes } from 'mdast';
 import remarkGfm from 'remark-gfm';
 import remarkMdx from 'remark-mdx';
 import remarkParse from 'remark-parse';
@@ -8,13 +9,14 @@ import { unified } from 'unified';
 import { githubMarkdownToMdx } from '../../src/scrap/markdown.ts';
 
 const ISSUE_URL = 'https://github.com/owner/blog/issues/7';
-const convert = (markdown: string) => githubMarkdownToMdx(markdown, ISSUE_URL);
+const convert = (markdown: string, footnotePrefix = 'issue') =>
+  githubMarkdownToMdx(markdown, { pageUrl: ISSUE_URL, footnotePrefix });
 
 /** Every node type in the page as an MDX compiler reads it; throws on invalid MDX. */
 function mdxNodeTypes(mdx: string): string[] {
-  const collect = (node: { type: string; children?: unknown[] }): string[] => [
+  const collect = (node: Nodes): string[] => [
     node.type,
-    ...(node.children ?? []).flatMap((child) => collect(child as { type: string })),
+    ...('children' in node ? (node.children as Nodes[]).flatMap(collect) : []),
   ];
   return collect(unified().use(remarkParse).use(remarkGfm).use(remarkMdx).parse(mdx));
 }
@@ -71,11 +73,21 @@ describe('githubMarkdownToMdx', () => {
     assert.equal(convert('[other](./8)'), '[other](https://github.com/owner/blog/issues/8)');
     assert.equal(convert('[x](javascript:alert)'), `[x](${ISSUE_URL})`);
     assert.equal(convert('![alt text](data:text/html,x)'), 'alt text');
-    assert.equal(convert('[x][ref]\n\n[ref]: vbscript:x'), `[x][ref]\n\n[ref]: ${ISSUE_URL}`);
+    assert.equal(convert('[x][ref]\n\n[ref]: vbscript:x'), `[x](${ISSUE_URL})`);
   });
 
-  it('drops a fence language that the site highlighter does not know', () => {
-    assert.equal(convert('```no-such-language title={x}\na\n```'), '```\na\n```');
-    assert.equal(convert('```TypeScript\na\n```'), '```typescript\na\n```');
+  it('keeps names that are unique in one body from clashing on the page', () => {
+    assert.equal(
+      convert('[a][1] ![b][2]\n\n[1]: https://example.com/a\n[1]: https://example.com/later\n[2]: https://example.com/b'),
+      '[a](https://example.com/a) ![b](https://example.com/b)',
+    );
+    assert.equal(
+      convert('Note[^1]\n\n[^1]: Text', 'comment-id'),
+      'Note[^comment-id-1]\n\n[^comment-id-1]: Text',
+    );
+  });
+
+  it('keeps the fence language and drops the metadata after it', () => {
+    assert.equal(convert('```ts title={x}\na\n```'), '```ts\na\n```');
   });
 });

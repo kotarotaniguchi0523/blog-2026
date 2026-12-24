@@ -110,29 +110,29 @@ describe('renderScrapIndex', () => {
   });
 });
 
-describe('MDX safety', () => {
-  const context = { owner: 'owner', repo: 'blog', language: 'en' } as const;
-
-  it('escapes titles, bodies, and comments', () => {
-    const unsafe = snapshot({
-      title: 'Use {x} in <b>',
-      body: 'Body {process.version}',
-      comments: [
-        { id: 1, body: 'Edited {process.version}', login: 'user-1', createdAt: '2026-01-02T00:00:00Z' },
-      ],
-    });
-    const page = renderScrapPage(unsafe, context);
-    assert.ok(page.includes('Body \\{process.version}'));
-    assert.ok(page.includes('Edited \\{process.version}'));
-    assert.ok(renderScrapIndex([unsafe], context).includes('[Use \\{x\\} in \\<b>]'));
+describe('renderScrapPage', () => {
+  it('escapes MDX syntax in the body and in comments', () => {
+    const output = renderScrapPage(
+      snapshot({
+        body: 'Body {process.version}',
+        comments: [
+          { id: 1, body: 'Edited {process.version}', login: 'user-1', createdAt: '2026-01-02T00:00:00Z' },
+        ],
+      }),
+      { owner: 'owner', repo: 'blog', language: 'en' },
+    );
+    assert.ok(output.includes('Body \\{process.version}'));
+    assert.ok(output.includes('Edited \\{process.version}'));
   });
 
   it('shows the empty state for a body that is only an HTML comment', () => {
-    assert.ok(renderScrapPage(snapshot({ body: '<!-- hint -->' }), context).includes('No body.'));
+    const output = renderScrapPage(
+      snapshot({ body: '<!-- hint -->' }),
+      { owner: 'owner', repo: 'blog', language: 'en' },
+    );
+    assert.ok(output.includes('No body.'));
   });
-});
 
-describe('renderScrapPage', () => {
   it('renders the issue, approved comments, and GitHub links', () => {
     const output = renderScrapPage(
       snapshot({

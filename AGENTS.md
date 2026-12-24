@@ -197,22 +197,23 @@ Zenn の Scrap のようなスレッド機能を実装しています。公開�
 - Close は非公開にしない。`state: 'closed'` のまま公開を続ける。
 - 現在のリアクション状態をそのまま反映する。承認リアクションを外すと次回のスナップショットから消える（現時点の既定）。Issue タイトル・本文、承認済みコメント本文の編集は次回同期でそのまま反映し、再承認は要求しない（確定）。
 - `contentHash` は公開内容（Issue の id・title・body・state・author と、公開コメントの id・body・author）だけから計算する。タイムスタンプや、公開対象を変えないリアクション、`issueNumber` は含めない。
-- Issue とコメントの本文は `src/scrap/markdown.ts` の `githubMarkdownToMdx` を通して MDX に書く。承認後の編集は再承認なしで反映するため、`{...}`・HTML タグ・`import` / `export` 行を MDX の構文として扱わず、書かれた文字のまま表示する。GitHub が挿入する `<img>` と `<br>` だけを Markdown に変換し、HTML コメントは消す。生の本文を MDX に直接埋め込まない。
+- 生の本文やタイトルを MDX に直接埋め込まない。承認後の編集は再承認なしで反映するため、Issue とコメントの本文は `githubMarkdownToMdx`（`src/scrap/markdown.ts`）、一覧のタイトルは `renderMdxLink`（`src/content/mdx.ts`、Blog と共通）を通す。`{...}`・HTML タグ・`import` / `export` 行は MDX の構文として扱わず、書かれた文字のまま表示する。GitHub が挿入する `<img>` と `<br>` だけを Markdown に変換し、HTML コメントは消す。
 - 公開 URL の識別子には `issue.node_id` を使う。Docs7 はファイルパスをそのまま URL にするため、`^[A-Za-z0-9_-]+$` を検証したうえで `encodeURIComponent` した値を URL とファイル名の両方に使う。検証に失敗する ID は同期を失敗させる。`issueNumber` は API 用にスナップショットへ残すが、URL には使わない。
 
 ### 非同期公開（実装済み）
 
 - Issue 本文の 🚀 をスレッドと本文の公開操作、各コメントの 🚀 をそのコメントの公開操作とする。未承認コメントはブログに含めない。親スレッド未公開時はコメントも公開しない。
 - `src/scrap/sync.ts` が `listIssues` → `getScrapThread` → `buildScrapSnapshot` の順に処理し、公開されたスレッドだけを MDX に書き出す。出力は `content/scraps/index.mdx` / `content/en/scraps/index.mdx` と各 `content/scraps/<node_id>.mdx` / `content/en/scraps/<node_id>.mdx`。
-- 出力は決定的に生成し、変更のあるファイルだけを書き換える。`contentHash` はスナップショットに含まれるが、保存状態は git の差分で管理する。生成マーカーのある古いページは削除する。失敗時は書き込まず、前回の公開データを保持して次回再試行する。
+- 出力は決定的に生成し、変更のあるファイルだけを書き換える。`contentHash` はスナップショットに含まれるが、保存状態は git の差分で管理する。生成マーカーのある古いページは削除する。失敗した同期は次回の実行で追いつく。
 - `src/github/reader.ts` の `getScrapThread` が GraphQL で Issue・コメント・リアクションをページ単位にまとめる。コメントごとの REST リアクション取得は通常経路で行わない。
 - リアクションには Webhook イベントがないため（2026年11月時点の GitHub の文書で確認）、承認検出は定期同期を必須とする。Issue の GitHub Actions イベントは編集・削除・開閉の即時反映に使い、承認検出の代替にはしない。
 - `.github/workflows/scrap-sync.yml` は `issues`（edited / deleted / transferred / closed / reopened）、毎日 18:00 JST（09:00 UTC）、手動（`workflow_dispatch`）で実行する。どの起動でも全スレッドを同期し直し、イベントの payload は内容に使わない。連続したイベントは待機中の1件にまとまる。前に付けた 🚀 は、次のイベントか日次同期の早いほうで反映される。
 - コメントの `issue_comment` イベントは使わない。コメントできる人なら誰でも、main へ書き込めるジョブを起動できるため、jactionlint の `dangerous-triggers` が禁止している。コメントの変更は次の Issue イベントか日次同期で反映する。
 - Bot が作成した Issue（Renovate の Dependency Dashboard）のイベントでは同期しない。
 - 起動時にリポジトリの所有者を取得し、個人リポジトリで `SCRAP_OWNER_ID` と一致しなければ停止する。
-- 一時的なサーバーエラーは再試行し、レート制限は120秒以内に解除される場合だけ待つ。それ以外は失敗とし、前回の公開データを保持する。
-- 変更があれば push の前に `pnpm content:check` を実行し、失敗したら push しない。`GITHUB_TOKEN` による push は `Content checks` を起動しないため、このジョブの中で検査する。
+- 一時的なエラーとレート制限は `src/github/reader.ts` が限度つきで再試行し、失敗時は書き込まずに前回の公開データを保持する。
+- Issue 一覧の集計で承認リアクションが0件の Issue は、スレッドを取得せずに飛ばす。
+- 変更があれば push の前に `pnpm content:check` を実行し、失敗したら push しない。`GITHUB_TOKEN` による push は `Content checks` を起動しないため、このジョブの中で検査する。ブランチ保護で `Content checks` を必須にすると、この push も拒否される見込みなので、同時に除外の設定が要る。
 - Issue の closed / reopened、本文・コメントの編集と削除も同期対象。編集は次回同期で自動反映し、再承認は要求しない（確定）。リアクション削除による取り下げは現時点の既定。
 - 同期結果は main へ push し、Docs7 の既存の GitHub 連携でデプロイする。Docs7 は任意の React サーバーを実行しない。個別ページは `content/docs.json` のナビゲーションに追加しない。Docs7 がナビゲーション外の MDX もパスで配信することはローカルプレビューで確認済み。
 
