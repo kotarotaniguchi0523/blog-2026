@@ -173,8 +173,8 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@astrojs/markdown-satteri@0.5.1)(@astrojs/react@7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(@oxc-project/types@0.163.0)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/mdx@2.0.14)(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(katex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       '@fumapress/astro':
-        specifier: 0.3.0
-        version: 0.3.0(3157221d134a8c501d7f39a703b2431d)
+        specifier: 0.3.1
+        version: 0.3.1(3157221d134a8c501d7f39a703b2431d)
       '@octokit/core':
         specifier: 7.0.8
         version: 7.0.8
@@ -659,8 +659,8 @@ packages:
       tailwindcss:
         optional: true
 
-  '@fumapress/astro@0.3.0':
-    resolution: {integrity: sha512-eDSzmFixotKCaAnYX2hfKcQ36TsDzV9Y+zZuKxLrT+vwS7ndBVP5gW5lH+v2ekTJnATdz7RprK2z3P/Yj8nYfQ==}
+  '@fumapress/astro@0.3.1':
+    resolution: {integrity: sha512-7vSF1rBvh3CLBCLJ/MEvaIjCWNwNHPkH7wEvO7YNNFdcxoUBSXpXfzCosYcjxmAYUxqWo45C+/c1i7//xqMZxQ==}
     engines: {node: '>=22.23.4'}
     peerDependencies:
       '@astrojs/react': ^7.0.0
@@ -4066,7 +4066,7 @@ snapshots:
     optionalDependencies:
       tailwindcss: 4.3.5
 
-  '@fumapress/astro@0.3.0(3157221d134a8c501d7f39a703b2431d)':
+  '@fumapress/astro@0.3.1(3157221d134a8c501d7f39a703b2431d)':
     dependencies:
       '@astrojs/react': 7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       '@fumadocs/astro': 0.5.0(@astrojs/markdown-satteri@0.5.1)(@astrojs/react@7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(@oxc-project/types@0.163.0)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/mdx@2.0.14)(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(katex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
