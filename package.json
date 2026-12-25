@@ -28,7 +28,7 @@
   "dependencies": {
     "@astrojs/react": "^7.1.11",
     "@fumadocs/astro": "^0.5.0",
-    "@fumapress/astro": "0.3.0",
+    "@fumapress/astro": "0.3.1",
     "@octokit/core": "7.0.8",
     "@octokit/plugin-paginate-rest": "16.0.0",
     "@octokit/plugin-retry": "8.1.1",
