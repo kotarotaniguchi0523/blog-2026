@@ -173,8 +173,8 @@ importers:
         specifier: ^0.5.0
         version: 0.5.0(@astrojs/markdown-satteri@0.5.1)(@astrojs/react@7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(@oxc-project/types@0.163.0)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/mdx@2.0.14)(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(katex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       '@fumapress/astro':
-        specifier: 0.3.0
-        version: 0.3.0(3157221d134a8c501d7f39a703b2431d)
+        specifier: 0.3.2
+        version: 0.3.2(3157221d134a8c501d7f39a703b2431d)
       '@octokit/core':
         specifier: 7.0.8
         version: 7.0.8
@@ -659,9 +659,10 @@ packages:
       tailwindcss:
         optional: true
 
-  '@fumapress/astro@0.3.0':
-    resolution: {integrity: sha512-eDSzmFixotKCaAnYX2hfKcQ36TsDzV9Y+zZuKxLrT+vwS7ndBVP5gW5lH+v2ekTJnATdz7RprK2z3P/Yj8nYfQ==}
+  '@fumapress/astro@0.3.2':
+    resolution: {integrity: sha512-wkhQSg20QU+ZFqmTmbhAOsFZqZGrHIuFnc8kerll1uuXVDJQacUSkNYIEjvCDcJiwjbxncc29K3cb/ghUmrZQA==}
     engines: {node: '>=22.23.4'}
+    hasBin: true
     peerDependencies:
       '@astrojs/react': ^7.0.0
       '@fumadocs/astro': ^0.5.0
@@ -685,8 +686,8 @@ packages:
       tailwindcss:
         optional: true
 
-  '@fumapress/core@0.4.1':
-    resolution: {integrity: sha512-s02IjjFdbvth6+N+gohc1TtUs+Zg7R6kNrmTRAQr5voEWLkbNmYeYTn9PtnuoncBrilOhPskPgVw+iShy5Nq/A==}
+  '@fumapress/core@0.4.2':
+    resolution: {integrity: sha512-bmrRem9LvgG803TZUhYVr8IGMaDMQgT62NkVlMrcamfa6pLUjF+cfp8ywles5zmyccM0iE02rHb/ik1stdJlnA==}
     peerDependencies:
       '@types/react': '*'
       flexsearch: '*'
@@ -4066,11 +4067,11 @@ snapshots:
     optionalDependencies:
       tailwindcss: 4.3.5
 
-  '@fumapress/astro@0.3.0(3157221d134a8c501d7f39a703b2431d)':
+  '@fumapress/astro@0.3.2(3157221d134a8c501d7f39a703b2431d)':
     dependencies:
       '@astrojs/react': 7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
       '@fumadocs/astro': 0.5.0(@astrojs/markdown-satteri@0.5.1)(@astrojs/react@7.1.11(@types/react-dom@19.3.0(@types/react@19.3.4))(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)))(@oxc-project/types@0.163.0)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/mdx@2.0.14)(@types/react@19.3.4)(astro@7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(katex@0.19.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(vite@8.4.5(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1))
-      '@fumapress/core': 0.4.1(@fumadocs/base-ui@17.0.4(@types/mdx@2.0.14)(@types/react@19.3.4)(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)(takumi-js@2.23.2(csstype@3.2.4)(react@19.3.1)))(@types/react@19.3.4)(flexsearch@0.8.212)(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(react@19.3.1)(takumi-js@2.23.2(csstype@3.2.4)(react@19.3.1))
+      '@fumapress/core': 0.4.2(@fumadocs/base-ui@17.0.4(@types/mdx@2.0.14)(@types/react@19.3.4)(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)(takumi-js@2.23.2(csstype@3.2.4)(react@19.3.1)))(@types/react@19.3.4)(flexsearch@0.8.212)(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(react@19.3.1)(takumi-js@2.23.2(csstype@3.2.4)(react@19.3.1))
       astro: 7.5.3(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
       devalue: 6.0.4
       fumadocs-core: 17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7)
@@ -4084,7 +4085,7 @@ snapshots:
       flexsearch: 0.8.212
       tailwindcss: 4.3.5
 
-  '@fumapress/core@0.4.1(@fumadocs/base-ui@17.0.4(@types/mdx@2.0.14)(@types/react@19.3.4)(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)(takumi-js@2.23.2(csstype@3.2.4)(react@19.3.1)))(@types/react@19.3.4)(flexsearch@0.8.212)(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(react@19.3.1)(takumi-js@2.23.2(csstype@3.2.4)(react@19.3.1))':
+  '@fumapress/core@0.4.2(@fumadocs/base-ui@17.0.4(@types/mdx@2.0.14)(@types/react@19.3.4)(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)(takumi-js@2.23.2(csstype@3.2.4)(react@19.3.1)))(@types/react@19.3.4)(flexsearch@0.8.212)(fumadocs-core@17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7))(react@19.3.1)(takumi-js@2.23.2(csstype@3.2.4)(react@19.3.1))':
     dependencies:
       fumadocs-core: 17.0.4(@fumari/oxc-wasm@0.1.0(@oxc-project/types@0.163.0))(@types/estree-jsx@1.0.5)(@types/hast@3.0.5)(@types/mdast@4.0.4)(@types/react@19.3.4)(flexsearch@0.8.212)(lucide-react@1.95.0(@types/react@19.3.4)(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(shiki@4.8.2)(zod@4.6.7)
       react: 19.3.1
